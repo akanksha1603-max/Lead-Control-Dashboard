@@ -395,8 +395,8 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
             </details>
           </div>
           <div class="upload-box" id="m1p-box-crm">
-            <div class="u-title">4QT CRM Export</div>
-            <div class="u-hint">EnquiryDetailsAllData — one file or several</div>
+            <div class="u-title">CRM Export — 4QT and / or New CRM</div>
+            <div class="u-hint">4QT EnquiryDetailsAllData and / or New CRM leads-….csv — one file or several</div>
             <input type="file" id="m1p-file-crm" accept=".xlsx,.xls,.csv" multiple>
             <div class="u-status empty" id="m1p-status-crm">No file uploaded</div>
           </div>
@@ -492,17 +492,17 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
       </div>
 
       <div class="card">
-        <h2>1 · Upload 4QT CRM master</h2>
-        <div class="help-note">All regions are now in one CRM (4QT) — upload the single 4QT export. Nothing is excluded by city any more.</div>
+        <h2>1 · Upload CRM export(s)</h2>
+        <div class="help-note">Delhi NCR leads are now in the <b>New CRM</b> (from December 2026); other regions are still in <b>4QT</b> until they move. Upload the 4QT export, the New CRM export, or <b>both together</b> (select both files at once) — the New CRM file is recognised automatically and every report shows which CRM each lead came from.</div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:12px;">
           <input type="checkbox" id="m2-paid-only-toggle" checked>
           Only include paid performance-marketing leads (Meta, Google, Demand Gen, Video Ads, PPC, Platter, Property Portals, IVR, WhatsApp) — this dashboard's purpose is monitoring paid lead flow, so anything not in this list (organic, referrals, walk-ins, etc.) is excluded by default. Uncheck to see everything.
         </label>
         <div class="upload-grid">
           <div class="upload-box" id="m2-box-4qt">
-            <div class="u-title">4QT CRM Master (all regions)</div>
-            <div class="u-hint">Noida, Greater Noida, Gurugram, Delhi, Ghaziabad, Pune, Bangalore, Mumbai, Hyderabad, Chennai, Kolkata, Kochi, NRI, Dubai</div>
-            <input type="file" id="m2-file-4qt" accept=".xlsx,.xls,.csv,.pdf">
+            <div class="u-title">CRM export — 4QT and / or New CRM</div>
+            <div class="u-hint">4QT "EnquiryDetailsAllData" and / or the New CRM "leads-….csv" (Delhi NCR) — one or more files</div>
+            <input type="file" id="m2-file-4qt" accept=".xlsx,.xls,.csv,.pdf" multiple>
             <div class="u-status empty" id="m2-status-4qt">No file uploaded</div>
           </div>
           <div class="upload-box" id="m2-box-lsq" style="display:none;">
@@ -514,7 +514,7 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
         </div>
         <div class="btn-row" style="margin-top:14px;">
           <button class="btn btn-primary" id="m2-generate" disabled>Generate report</button>
-          <span class="mini-note">The 4QT CRM master is required.</span>
+          <span class="mini-note">Upload at least one CRM export (4QT or New CRM).</span>
         </div>
       </div>
 
@@ -635,8 +635,8 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
             <div class="u-status empty" id="m3-status-agency">No file uploaded</div>
           </div>
           <div class="upload-box" id="m3-box-crm-4qt">
-            <div class="u-title">4QT CRM Data (all regions)</div>
-            <div class="u-hint">One row per lead, from 4QT — one file or several. Noida, Greater Noida, Gurugram, Delhi, Ghaziabad, Pune, Bangalore, Mumbai, Hyderabad, Chennai, Kolkata, Kochi, NRI, Dubai</div>
+            <div class="u-title">CRM Data — 4QT and / or New CRM</div>
+            <div class="u-hint">One row per lead — 4QT export and / or New CRM export (Delhi NCR), one file or several. Noida, Greater Noida, Gurugram, Delhi, Ghaziabad, Pune, Bangalore, Mumbai, Hyderabad, Chennai, Kolkata, Kochi, NRI, Dubai</div>
             <input type="file" id="m3-file-crm-4qt" accept=".xlsx,.xls,.csv,.pdf" multiple>
             <div class="u-status empty" id="m3-status-crm-4qt">No file uploaded</div>
           </div>
@@ -1528,6 +1528,7 @@ Utils.COLUMN_ALIASES = {
   agency:       ['Agency','Vendor','Agency Name','Partner'],
   campaign:     ['Campaign','Campaign Name','Ad Campaign'],
   crm:          ['CRM','CRM Name','CRM System'],
+  callConnected: ['Last call connected','Last Call Connected','Call Connected'],
   remarks:      ['Dump Reason','Not Connected Reason','Sub Status','Sub-Status','Disposition Remarks','Reason','Remarks','Comments','Status Remarks','Call Status Remarks'],
   salesRemark:  ['Last Remarks(Sales)','Last Remark (Sales)','Sales Remarks','Sales Follow-up Remark','Follow-up Remarks','Followup Remarks','Last Remarks','Last Remark','Last Remarks(Caller)','Call Remarks','Remarks','Remark'],
   leadId:       ['Enquiry No.','Enquiry No','Enquiry Number','Enquiry ID','Opportunity Auto ID','Lead Number','Lead ID','Prospect Auto Id','Opportunity Id'],
@@ -1716,6 +1717,107 @@ Utils.readFileAsAoaSheets = function(file){
     else reader.readAsArrayBuffer(file);
   });
 };
+/* ============================================================
+   NEW CRM SUPPORT (Delhi NCR from Dec 2026; other regions to follow)
+   The new CRM's lead export (columns Code, Enquiry date, Name, Project, Owner,
+   P&L, Status, Status reason, Vendor, Source, Sub-source, Last follow-up comment,
+   Last call connected …) is recognised automatically when a file is read and
+   translated into 4QT-style columns, so every module — CRM Mapping Mismatch,
+   New & Not Connected, Lead Count, project list — works on it unchanged and it
+   can be uploaded together with a 4QT export.
+   ============================================================ */
+Utils.NEWCRM_LABEL = 'New CRM';
+Utils.NCR_CITIES = /\b(noida|greater noida|ghaziabad|delhi|new delhi|dwarka|gurugram|gurgaon|faridabad|yamuna expressway|mcube_default_project)\b/i;
+Utils.isNewCrmHeader = function(h){
+  const set = new Set((h||[]).map(x=>String(x||'').trim().toLowerCase()));
+  return set.has('code') && set.has('p&l') && set.has('vendor') && set.has('enquiry date') && set.has('status');
+};
+Utils.newCrmRegion = function(project){
+  const p = String(project||'').trim();
+  if(!p || Utils.NCR_CITIES.test(p)) return 'Delhi NCR';
+  const m = p.match(/([A-Za-z]+)\s*$/); return m ? m[1] : 'Delhi NCR';
+};
+Utils.newCrmSubSource = function(vendor, source, subSource){
+  const v = String(vendor||'').trim(), src = String(source||'').trim(), sub = String(subSource||'').trim();
+  const meta = /facebook|meta|instagram/i.test(src);
+  switch(v.toUpperCase()){
+    case '': return src || '(no source)';
+    case 'MV': return meta ? 'META-MV' : 'MV';
+    case 'GRAF': return meta ? 'GRAF META' : 'GRAF';
+    case 'MCUBE': return /^mcube\s+\S/i.test(sub) ? sub : 'MCube';
+    case '99ACRES': return '99 Acres';
+    case 'DEVELOPER LEAD MB (MAGICBRICKS)': return 'Developer Leads MB';
+    case 'DEVELOPER LEAD HH': return 'Developer Lead HH';
+    default: return v;
+  }
+};
+Utils.newCrmStatus = function(status, reason){
+  const s = String(status||'').trim(), r = String(reason||'').toLowerCase();
+  if(/^attempted$/i.test(s)) return 'Not Connected';
+  if(/^dead$/i.test(s)){
+    if(/invalid|wrong number|not contactable/.test(r)) return 'Not Connected (Dump)';
+    if(/budget|location/.test(r)) return 'Requirement Mismatch (Dump)';
+    return 'Dump';
+  }
+  if(/^following$/i.test(s)) return 'Follow Up';
+  return s; // New, Site Visit Scheduled, VC / Meeting Scheduled …
+};
+/* The new CRM exports ISO dates (2026-12-02). The spreadsheet reader may hand them
+   over as a Date or re-formatted US-style "12/2/26" — always rebuild yyyy-mm-dd. */
+Utils.newCrmDate = function(v){
+  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+  const t = String(v==null?'':v).trim(); if(!t) return '';
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); // month/day/year (reader's US format)
+  if(m){ const y = m[3].length===2 ? '20'+m[3] : m[3]; return y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'); }
+  if(/^\d{5}(\.\d+)?$/.test(t)){ const d = new Date(Math.round((parseFloat(t)-25569)*86400000)); return d.toISOString().slice(0,10); }
+  return t;
+};
+/* aoa (header row + data rows) in the new CRM's layout → aoa in 4QT layout */
+Utils.convertNewCrmAoa = function(aoa){
+  const hi = (aoa||[]).findIndex(r=> Utils.isNewCrmHeader(r));
+  if(hi < 0) return null;
+  const H = aoa[hi].map(x=>String(x||'').trim().replace(/^﻿/,''));
+  const ix = {}; H.forEach((h,i)=>{ if(!(h.toLowerCase() in ix)) ix[h.toLowerCase()] = i; });
+  const g = (r,k)=>{ const i = ix[k.toLowerCase()]; return i===undefined ? '' : (r[i]==null ? '' : String(r[i]).trim()); };
+  const out = [['CRM','Enquiry No.','Enquiry Date','Customer','Project','Original Project','Source','Channel Name','Vendor',
+                'Current Status','Response','Dump Reason','Last Sub Response Type(Sales)','Last Remarks(Sales)',
+                'Enquiry Owner','Handled By','Owner Branch','Handler Branch','P&L (Cost Centre)','Region','FUT','Next Follow Up Date',
+                'Site Visited','Last call connected','Assignment rule','Utm Source','Utm Camp','Utm Medium/GCL ID','New CRM stage']];
+  aoa.slice(hi+1).forEach(r=>{
+    if(!r || !r.some(c=>String(c==null?'':c).trim()!=='')) return;
+    const project = g(r,'Project'), pl = g(r,'P&L'), region = Utils.newCrmRegion(project);
+    const status = g(r,'Status'), reason = g(r,'Status reason'), conn = g(r,'Last call connected');
+    const branch = (pl || '(Not Assigned)') + '-' + region;
+    const owner = g(r,'Owner') || g(r,'Presales');
+    out.push([Utils.NEWCRM_LABEL, g(r,'Code'), Utils.newCrmDate(g(r,'Enquiry date') || g(r,'Created at')), g(r,'Name'),
+      project, project, Utils.newCrmSubSource(g(r,'Vendor'), g(r,'Source'), g(r,'Sub-source')), g(r,'Source'), g(r,'Vendor'),
+      Utils.newCrmStatus(status, reason),
+      /^yes$/i.test(conn) ? 'Connected' : (/^no$/i.test(conn) ? 'Not Connected' : ''),
+      /^dead$/i.test(status) ? reason : '',
+      /^yes$/i.test(conn) ? 'Last call connected' : (/^no$/i.test(conn) ? 'Last call not connected' : ''),
+      g(r,'Last follow-up comment'), owner, owner, branch, branch, pl, region, g(r,'Follow-up count'), Utils.newCrmDate(g(r,'Next call')),
+      (+g(r,'Visit count')||0) > 0 ? 'Yes' : 'No', conn, g(r,'Assignment rule'),
+      g(r,'UTM source'), g(r,'UTM campaign'), g(r,'UTM medium') || g(r,'GCLID'), status]);
+  });
+  return out;
+};
+(function(){
+  const orig = Utils.readFileAsAoaSheets;
+  Utils.readFileAsAoaSheets = function(file){
+    return orig.call(Utils, file).then(function(res){
+      try{
+        (res.sheetNames||[]).forEach(sn=>{
+          const conv = Utils.convertNewCrmAoa(res.aoaBySheet[sn]);
+          if(conv){ res.aoaBySheet[sn] = conv; res.newCrm = true;
+            Utils.toast && Utils.toast(`${file.name}: recognised as the New CRM export (${conv.length-1} leads) — read as 4QT-style columns`); }
+        });
+      }catch(e){ console.warn('New CRM conversion failed', e); }
+      return res;
+    });
+  };
+})();
+
 
 /* ---------- Robust file upload + parsing widget ----------
    Wraps a <input type=file> + status element. Auto-picks the sheet with the
@@ -3509,7 +3611,7 @@ document.addEventListener('DOMContentLoaded', function(){
 const M2 = { qt:null, lsq:null };
 
 document.addEventListener('DOMContentLoaded', function(){
-  new FileBox({inputId:'m2-file-4qt', boxId:'m2-box-4qt', statusId:'m2-status-4qt', onChange:function(data){
+  new MultiFileBox({inputId:'m2-file-4qt', boxId:'m2-box-4qt', statusId:'m2-status-4qt', onChange:function(data){
     M2.qt = data; M2._checkReady();
   }});
   new FileBox({inputId:'m2-file-lsq', boxId:'m2-box-lsq', statusId:'m2-status-lsq', onChange:function(data){
@@ -3548,6 +3650,7 @@ const M2_FIELDS = [
   {key:'leadName', label:'Customer / Lead Name (e.g. 4QT "Customer", LeadSquared "Contact Name") — shown in the Wrong Disposition report', required:false},
   {key:'location', label:'Region (e.g. LeadSquared "Region" — used to look up Cost Centre when there\'s no branch column)', required:false},
   {key:'crm', label:'CRM (leave unmapped to auto-identify by location)', required:false},
+  {key:'callConnected', label:'Last call connected (Yes/No — New CRM; used by the Wrong Disposition check)', required:false},
 ];
 
 M2.generate = async function(){
@@ -3715,6 +3818,7 @@ M2._processFile = function(file, map, defaultCrmLabel, leads, excludeStats){
     // this file mixes both CRMs (mergedMode), or an explicit CRM column was mapped.
     const crmFromCol = Utils.val(row, map.crm);
     const crm = crmFromCol || (mergedMode ? (Utils.inferCrm(locationText) || Utils.inferCrm(project) || defaultCrmLabel) : defaultCrmLabel);
+    // (a combined upload of 4QT + New CRM leaves CRM blank on the 4QT rows → they keep the "4QT" label)
 
     // Age: prefer the CRM's own age field (e.g. Opportunity Age) since it may account
     // for business rules we can't replicate; otherwise calculate from the assigned/created date.
@@ -3730,7 +3834,7 @@ M2._processFile = function(file, map, defaultCrmLabel, leads, excludeStats){
     // filtered by the exact same Cost Centre/Source/Sales Head/etc. criteria as the main
     // table — not just a static snapshot computed once at upload time.
     const fullRow = {
-      crm, date, leadId, leadName, project,
+      crm, date, leadId, leadName, project, callConnected: map.callConnected ? Utils.val(row, map.callConnected) : '',
       salesHead: salesHead || '(unassigned)', salesHeadIsAssumed: usedLsqCostCentreForSalesHead,
       costCentre: costCentre || '(unassigned)',
       areaCostCentre, areaRegion: areaRegion || '(Region unknown)',
@@ -3848,6 +3952,13 @@ function wdOtherDev(remark, project){ const r=remark.toLowerCase(), p=String(pro
 M2.judgeDisposition = function(l){
   const st = String(l.status).toLowerCase(), t = String(l.remark||'');
   if(/dump/.test(st)) return '';
+  // New CRM: the CRM itself records whether the last call connected. A lead still
+  // at New / Attempted (Not Connected) whose last call DID connect was spoken to,
+  // unless the remark says the call wasn't really a conversation (busy, switched off…).
+  if(/^\s*yes\s*$/i.test(String(l.callConnected||'')) && (/\bnew\b/.test(st) || /not\s*connected|attempted/.test(st))
+     && !/\b(busy|bussy|switch(ed)?\s*off|not\s*(picking|picked|reachable|answering|responding)|rnr|ringing|disconnected|no\s*response|cut\s+the\s+call)\b/i.test(t)){
+    return 'last call connected';
+  }
   if(/mis\s*match/.test(st)){
     const visit = VISIT_RE.test(t) && !VISIT_PAST_NEG_RE.test(t);
     const detailsFollow = WD_DETAILS_SHARED_RE.test(t) && FOLLOWUP_RE.test(t);
@@ -3928,9 +4039,10 @@ M2.renderDispositionCheck = function(leads){
     if(l.statusClass === 'other') return false;
     if(showAll) return true;
     if(l.statusClass === 'dump') return false;   // dumped leads are closed with a reason — not audited
-    const why = M2.judgeDisposition({status: l.originalStatus, remark: l.salesRemark || '', project: l.project});
+    const why = M2.judgeDisposition({status: l.originalStatus, remark: l.salesRemark || '', project: l.project, callConnected: l.callConnected});
     if(why){
-      l.flagReason = why==='visit planned' ? 'Remark shows a concrete visit plan, no mismatch mentioned'
+      l.flagReason = why==='last call connected' ? 'CRM shows the last call connected, but the status is still ' + (l.statusClass==='new' ? 'New' : 'Attempted / Not Connected')
+                   : why==='visit planned' ? 'Remark shows a concrete visit plan, no mismatch mentioned'
                    : why==='details shared + follow up' ? 'Remark says details shared and follow-up pending'
                    : 'Remark records a real conversation (details / requirement / budget)';
       return true;
