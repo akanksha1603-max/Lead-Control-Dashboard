@@ -493,7 +493,7 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
 
       <div class="card">
         <h2>1 · Upload CRM export(s)</h2>
-        <div class="help-note">Delhi NCR leads are now in the <b>New CRM</b> (from December 2026); other regions are still in <b>4QT</b> until they move. Upload the 4QT export, the New CRM export, or <b>both together</b> (select both files at once) — the New CRM file is recognised automatically and every report shows which CRM each lead came from.</div>
+        <div class="help-note">Some locations have moved to the <b>New CRM</b> (from December 2026); the rest are still in <b>4QT</b> until they move. Upload the 4QT export, the New CRM export, or <b>both together</b> (select both files at once) — the New CRM file is recognised automatically and every report shows which CRM each lead came from.</div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:12px;">
           <input type="checkbox" id="m2-paid-only-toggle" checked>
           Only include paid performance-marketing leads (Meta, Google, Demand Gen, Video Ads, PPC, Platter, Property Portals, IVR, WhatsApp) — this dashboard's purpose is monitoring paid lead flow, so anything not in this list (organic, referrals, walk-ins, etc.) is excluded by default. Uncheck to see everything.
@@ -501,7 +501,7 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
         <div class="upload-grid">
           <div class="upload-box" id="m2-box-4qt">
             <div class="u-title">CRM export — 4QT and / or New CRM</div>
-            <div class="u-hint">4QT "EnquiryDetailsAllData" and / or the New CRM "leads-….csv" (Delhi NCR) — one or more files</div>
+            <div class="u-hint">4QT "EnquiryDetailsAllData" and / or the New CRM "leads-….csv" — one or more files</div>
             <input type="file" id="m2-file-4qt" accept=".xlsx,.xls,.csv,.pdf" multiple>
             <div class="u-status empty" id="m2-status-4qt">No file uploaded</div>
           </div>
@@ -636,7 +636,7 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
           </div>
           <div class="upload-box" id="m3-box-crm-4qt">
             <div class="u-title">CRM Data — 4QT and / or New CRM</div>
-            <div class="u-hint">One row per lead — 4QT export and / or New CRM export (Delhi NCR), one file or several. Noida, Greater Noida, Gurugram, Delhi, Ghaziabad, Pune, Bangalore, Mumbai, Hyderabad, Chennai, Kolkata, Kochi, NRI, Dubai</div>
+            <div class="u-hint">One row per lead — 4QT export and / or New CRM export, one file or several. Noida, Greater Noida, Gurugram, Delhi, Ghaziabad, Pune, Bangalore, Mumbai, Hyderabad, Chennai, Kolkata, Kochi, NRI, Dubai</div>
             <input type="file" id="m3-file-crm-4qt" accept=".xlsx,.xls,.csv,.pdf" multiple>
             <div class="u-status empty" id="m3-status-crm-4qt">No file uploaded</div>
           </div>
@@ -1718,7 +1718,7 @@ Utils.readFileAsAoaSheets = function(file){
   });
 };
 /* ============================================================
-   NEW CRM SUPPORT (Delhi NCR from Dec 2026; other regions to follow)
+   NEW CRM SUPPORT (from Dec 2026; locations move over gradually)
    The new CRM's lead export (columns Code, Enquiry date, Name, Project, Owner,
    P&L, Status, Status reason, Vendor, Source, Sub-source, Last follow-up comment,
    Last call connected …) is recognised automatically when a file is read and
@@ -1727,15 +1727,19 @@ Utils.readFileAsAoaSheets = function(file){
    can be uploaded together with a 4QT export.
    ============================================================ */
 Utils.NEWCRM_LABEL = 'New CRM';
-Utils.NCR_CITIES = /\b(noida|greater noida|ghaziabad|delhi|new delhi|dwarka|gurugram|gurgaon|faridabad|yamuna expressway|mcube_default_project)\b/i;
 Utils.isNewCrmHeader = function(h){
   const set = new Set((h||[]).map(x=>String(x||'').trim().toLowerCase()));
   return set.has('code') && set.has('p&l') && set.has('vendor') && set.has('enquiry date') && set.has('status');
 };
+/* Location = the city at the end of the project name (BPL format, e.g.
+   "Omaxe Kaushambi Ghaziabad" → Ghaziabad). Dwarka is a Delhi locality. */
+Utils.NEWCRM_CITY_ALIAS = {dwarka:'Delhi', 'new delhi':'Delhi', gurgaon:'Gurugram', bengaluru:'Bangalore'};
 Utils.newCrmRegion = function(project){
   const p = String(project||'').trim();
-  if(!p || Utils.NCR_CITIES.test(p)) return 'Delhi NCR';
-  const m = p.match(/([A-Za-z]+)\s*$/); return m ? m[1] : 'Delhi NCR';
+  if(!p || /mcube_default|default[_\s]*project/i.test(p)) return '';
+  const m = p.match(/([A-Za-z]+)\s*$/); if(!m) return '';
+  const w = m[1].toLowerCase();
+  return Utils.NEWCRM_CITY_ALIAS[w] || (m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase());
 };
 Utils.newCrmSubSource = function(vendor, source, subSource){
   const v = String(vendor||'').trim(), src = String(source||'').trim(), sub = String(subSource||'').trim();
@@ -1784,9 +1788,14 @@ Utils.convertNewCrmAoa = function(aoa){
                 'Current Status','Response','Dump Reason','Last Sub Response Type(Sales)','Last Remarks(Sales)',
                 'Enquiry Owner','Handled By','Owner Branch','Handler Branch','P&L (Cost Centre)','Region','FUT','Next Follow Up Date',
                 'Site Visited','Last call connected','Assignment rule','Utm Source','Utm Camp','Utm Medium/GCL ID','New CRM stage']];
-  aoa.slice(hi+1).forEach(r=>{
-    if(!r || !r.some(c=>String(c==null?'':c).trim()!=='')) return;
-    const project = g(r,'Project'), pl = g(r,'P&L'), region = Utils.newCrmRegion(project);
+  const data = aoa.slice(hi+1).filter(r=> r && r.some(c=>String(c==null?'':c).trim()!==''));
+  // leads with no city in the project name (e.g. MCube default project) take the
+  // Cost Centre's most common location in this file
+  const plCity = {};
+  data.forEach(r=>{ const c = Utils.newCrmRegion(g(r,'Project')), pl = g(r,'P&L'); if(c && pl){ (plCity[pl] = plCity[pl] || {})[c] = (plCity[pl][c]||0)+1; } });
+  const topCity = pl=>{ const e = Object.entries(plCity[pl]||{}).sort((x,y)=>y[1]-x[1]); return e.length ? e[0][0] : ''; };
+  data.forEach(r=>{
+    const project = g(r,'Project'), pl = g(r,'P&L'), region = Utils.newCrmRegion(project) || topCity(pl) || 'Location unknown';
     const status = g(r,'Status'), reason = g(r,'Status reason'), conn = g(r,'Last call connected');
     const branch = (pl || '(Not Assigned)') + '-' + region;
     const owner = g(r,'Owner') || g(r,'Presales');
