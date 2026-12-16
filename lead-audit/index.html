@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agency lead audit</title>
+<meta name="claude:search" content="A daily lead audit tool that compares each ad agency's reported results with lead counts from a CRM enquiry export, agency by agency, region by region and project by project. You load the CRM Excel export and marketing CSV, upload screenshots of each agency's result sheet (read on-device) or paste rows, and get difference tables with test leads removed. Dark navy reconciliation dashboard with agency tabs and coloured difference badges.">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d45;--line:#26336b;--ink:#eef1ff;--mute:#a7b0d8;--a:#4fc1c6;--hi:#f7e463;--blue:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:18px}
+.scroll{overflow-x:auto}
+button,input,textarea,select{font:inherit;font-size:16px;color:var(--ink)}
+button{background:var(--a);color:#06202a;border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+
+<style>
+header{padding-block:34px 18px}
+header h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+header p{color:var(--mute);max-width:75ch;margin:10px 0 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:20px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.step h3{font-size:18px;margin-bottom:8px}
+.step small{color:var(--mute);display:block;margin-top:6px}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;cursor:pointer;color:var(--mute)}
+.drop.ok{border-color:var(--a);color:var(--ink)}
+.drop input{display:none}
+textarea{width:100%;min-height:110px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;min-height:44px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+</style>
+<header class="wrap">
+<h1>Agency lead audit: results vs CRM</h1>
+<p>Everything runs in your browser. Files and screenshots are read on this device and nothing is sent anywhere. The rules: Delhi NCR is counted from the marketing CSV and every other region from the CRM export, Mcube sources are never counted, and any lead whose customer name contains "test" is removed.</p>
+<div class="steps">
+ <div class="step"><h3>1. CRM enquiry export</h3>
+  <label class="drop" id="dEnq"><input type="file" id="fEnq" accept=".xlsx,.xls"><span>Choose EnquiryDetailsAllData .xlsx</span></label>
+  <div class="row" style="display:block"><label for="day">Audit date</label><select id="day"><option>Load the file first</option></select></div>
+ </div>
+ <div class="step"><h3>2. Marketing CSV (Delhi NCR)</h3>
+  <label class="drop" id="dMkt"><input type="file" id="fMkt" accept=".csv"><span>Choose marketing .csv</span></label>
+  <small>Each agency's vendor rows give its Delhi NCR count. This file has no lead-level data, so test leads can't be removed here.</small>
+ </div>
+ <div class="step"><h3>3. Agency results for <span id="agName">Maven</span></h3>
+  <label class="drop" id="dImg"><input type="file" id="fImg" accept="image/*" multiple><span>Choose this agency's screenshots, or press Ctrl+V to paste one</span></label>
+  <small id="ocrMsg">Pick the agency in the tabs below first. Results go to that agency.</small>
+  <textarea id="paste" placeholder="Text read from the screenshots appears here. You can also paste copied rows."></textarea>
+  <div class="row"><button id="bPaste">Fill results</button><button class="ghost" id="bClear">Clear this agency</button></div>
+  <small id="pasteMsg"></small>
+ </div>
+</div>
+</header>
+
+<style>
+#sum{padding-block:18px}
+.verdict{font:600 22px/1.25 "Red Hat Display",sans-serif;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--mute);font-weight:500;font-size:13px}
+tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.d{display:inline-block;min-width:44px;padding:1px 8px;border-radius:999px;font-weight:700;text-align:center}
+.d0{background:#1f3b4a;color:var(--a)}.d1{background:#4a4520;color:var(--hi)}.d2{background:#4c1f1c;color:#ff9b8a}
+.inp{width:70px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px;text-align:right;min-height:38px}
+.region{background:var(--card);border-radius:14px;padding:16px;margin:16px 0}
+.region h2{font-size:24px;margin-bottom:4px}
+.region p{color:var(--mute);margin:0 0 10px;font-size:14px}
+.note{color:var(--mute);font-size:14px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0}
+.tabs button{flex:none;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--hi);color:#1b1a06;border-color:var(--hi)}
+a.ag{color:var(--a);cursor:pointer;text-decoration:underline}
+</style>
+<section id="sum" class="wrap">
+ <p class="verdict" id="verdict">Load a CRM export to start.</p>
+ <div class="region"><h2>All agencies</h2><p>Diff = CRM minus agency. Live = leads that came straight into the CRM. Excel = leads from a manual bulk upload, often an earlier day's backlog. Click an agency to see its projects.</p><div class="scroll"><table id="tAll"></table></div></div>
+ <div class="row"><button id="bCopy">Copy summary for WhatsApp</button><button class="ghost" id="bTsv">Copy all tables for Excel</button><span class="note" id="copyMsg"></span></div>
+</section>
+
+<section class="wrap">
+ <div class="tabs" id="tabs" role="tablist"></div>
+ <div class="region"><h2 id="agTitle">Region summary</h2><p id="agSrc"></p><div class="scroll"><table id="tReg"></table></div></div>
+ <div id="regions"></div>
+ <div class="region" id="unm" hidden><h2>CRM leads with no agency row</h2><p>CRM projects for this agency that aren't paired with any agency project.</p><div class="scroll"><table id="tUnm"></table></div></div>
+</section>
+
+<style>footer{padding-block:10px 40px}footer details{background:var(--card);border-radius:12px;padding:14px;margin-top:10px}footer summary{cursor:pointer;font-weight:700}</style>
+<footer class="wrap">
+ <details><summary>Agencies and their sources</summary><div class="scroll"><table id="tAg"></table></div></details>
+ <details><summary>Maven project pairings (agency name → CRM project)</summary><div class="scroll"><table id="tMap"></table></div><p class="note">Other agencies are matched to CRM projects by name automatically. To change a pairing or add an agency, edit AGENCIES and MAVEN_MAP in this page's script.</p></details>
+</footer>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script>
+{
+// ---------- configuration ----------
+const AGENCIES=[
+ {id:'maven',name:'Maven',crm:['META-MV'],csv:['MV']},
+ {id:'wolf',name:'Wolf',crm:['META WOLF'],csv:['WOLF']},
+ {id:'gt',name:'GT',crm:['GT','GTPL','GTAW'],csv:['GT']},
+ {id:'ajn',name:'AJN',crm:['AJN','META-AJN','META AJN'],csv:['AJN']},
+ {id:'xd',name:'XD',crm:['XD','META-XD','META XD'],csv:['XD']},
+ {id:'graf',name:'GRAF',crm:['GRAF','META-GRAF','META GRAF'],csv:['GRAF']}
+];
+const MAVEN_MAP=[
+['Bangalore','Sobha Hoskote',['sobha'],['Sobha One World Bangalore']],
+['Bangalore','Mana Skanda',['mana skanda'],['Mana Skanda The Right Life Bangalore']],
+['Bangalore','Brigade Banashankari',['banashankari'],['Brigade Banashankari Bangalore']],
+['Bangalore','Brigade Granada',['granada'],['Brigade Autograph Bangalore']],
+['Bangalore','Vajrahalli Kanakapura',['vajrahalli'],['Puravankara Codename Diamond Bangalore']],
+['Bangalore','Provident Sunworth City',['sunworth'],['Provident Sunworth City Bangalore']],
+['Bangalore','Prestige Evergreen',['evergreen'],['Prestige Evergreen Bangalore']],
+['Bangalore','My Home Whitefield Annex',['whitefield'],['My Home Anandam Bangalore']],
+['Bangalore','Purva Horizon',['horizon'],['Puravankara Horizon Bangalore']],
+['Bangalore','Prestige Chikkajala Plot',['chikkajala'],['Prestige Codename O2 Bangalore']],
+['Bangalore','Birla Evara Sarjapur',['evara'],['Birla Evara Bangalore']],
+['Bangalore','Brigade Belvedere',['belvedere'],['Brigade Belvedere Bangalore']],
+['Bangalore','Assetz Niwa & Neo',['niwa'],['Assetz KVN Niwa And Neo Bangalore']],
+['Bangalore','Sattva Aangane',['aangane'],['Sattva Aangane Bangalore']],
+['Bangalore','Sattva Songbird',['songbird'],[]],
+['Pune','Hiranandani & Krisala NRI',['hiranandani'],['Krisala and Hiranandani Township Pune NRI','Krisala and Hiranandani Township Pune']],
+['Pune','Mahalaxmi',['mahalaxmi'],['The Arena Mahalaxmi Pune']],
+['Pune','Krisala Wakad',['krisala wakad'],['Krisala Wakad Pune']],
+['Pune','LR Canvas Punawale',['canvas'],['Kolte Patil Life Republic Canvas Pune']],
+['Pune','Mahindra Sanctum',['sanctum'],['Mahindra Sanctum Pune']],
+['Chennai','Prestige Pallavaram',['pallavaram'],['Prestige Pallavaram Gardens Chennai']],
+['Chennai','Purva City Edappally Kochi',['edappally'],['Purva Cityspire Kochi','Purva Codename Edappally Kochi']],
+['Chennai','TVS Emerald Avalon',['tvs'],['TVS Emerald Avalon Chennai']],
+['Chennai','Vanagaram',['vanagaram'],['Brigade Vanagaram Chennai']],
+['Chennai','Brigade Altius',['altius'],['Brigade Altius Chennai']],
+['Chennai','Brigade Icon',['brigade icon'],['Brigade Icon Chennai']],
+['Chennai','Brigade Stellaris',['stellaris'],['Brigade Stellaris Chennai']],
+['Hyderabad','Brigade Barcelona + Neopol',['barcelona','barsilona'],['Brigade Barcelona Hyderabad']],
+['Hyderabad','Prestige Golden Grove',['golden grove'],['Prestige Golden Grove Hyderabad']],
+['Hyderabad','Spring Heights',['spring heights'],['Prestige Spring Heights Hyderabad']],
+['Hyderabad','Brigade Kompally',['kompally'],['Brigade Kompally Hyderabad']],
+['Hyderabad','Prestige City',['prestige city'],['Prestige City Hyderabad']],
+['Mumbai (Sanjeev, M-100)','L&T Crestoria',['crestoria'],['L and T Crestoria Mumbai']],
+['Mumbai (Sanjeev, M-100)','Dosti Nerul',['dosti'],['Dosti Nerul Mumbai']],
+['Mumbai (Sanjeev, M-100)','Raheja Nerul',['raheja'],['Raheja Nerul Mumbai']],
+['Mumbai (M-031)','JP Starlife',['starlife'],['JP Infra The Starlife Mumbai']],
+['Mumbai (M-031)','Kalpataru Srishti Namaah',['kalpataru'],['Kalpataru Srishti Namaah Mumbai']],
+['Mumbai (M-031)','JP Connect',['jp connect'],['JP Connect Mumbai']],
+['Delhi NCR','Eldeco 7 Peaks',['7 peaks'],null],
+['Delhi NCR','Smartworld Code 67',['code 67'],null],
+['Delhi NCR','Northwind Sanctuary',['northwind'],null],
+['Delhi NCR','Hero Homes',['hero homes'],null],
+['Delhi NCR','Prestige 150',['prestige 150'],null],
+['Delhi NCR','Eldeco Sigma',['sigma'],null],
+['Delhi NCR','Prestige Oakwood',['oakwood'],null],
+['Delhi NCR','County 150',['county 150'],null],
+['Delhi NCR','Eldeco 150 Focus',['eldeco 150'],null]
+].map(([region,name,keys,crm],i)=>({id:'p'+i,region,name,keys,crm}));
+const NCR_BRANCH=/noida|gurugram|gurgaon|delhi|ghaziabad|faridabad/i;
+const STOP=new Set('investo investoexpert investoxpert expert video focus plot the and of at by city hyd bangalore bengaluru pune chennai hyderabad mumbai noida gurugram kochi nri'.split(' '));
+// ---------- helpers ----------
+const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+const $=s=>document.getElementById(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const norm=s=>String(s||'').trim().toUpperCase();
+const sgn=v=>(v>0?'+':'')+v;
+const badge=v=>v==null?'–':`<span class="d ${Math.abs(v)<=1?'d0':Math.abs(v)<=3?'d1':'d2'}">${sgn(v)}</span>`;
+function parseDate(v){
+ if(v instanceof Date)return v;
+ const m=String(v||'').match(/(\d{1,2})\s+([A-Za-z]{3})\w*\s+(\d{4})(?:\s+(\d{1,2}):(\d{2})\s*([AP]M))?/i);
+ if(!m)return null;
+ let h=+(m[4]||0);if(m[6]){h=h%12+(/p/i.test(m[6])?12:0)}
+ return new Date(+m[3],MON[m[2].toLowerCase()],+m[1],h,+(m[5]||0));
+}
+const words=s=>String(s).toLowerCase().replace(/&/g,' and ').match(/[a-z0-9]+/g)||[];
+const branchRegion=b=>{const c=String(b).split('-').pop().replace(/\d+/g,'').trim();return NCR_BRANCH.test(c)?'Delhi NCR':c||'Unknown'};
+
+// ---------- state ----------
+let rows=[],csv=null,cur='maven',res={},texts={};
+const isMcube=s=>/^MCUBE/i.test(s);
+const agOf=src=>{if(isMcube(src))return null;const S=norm(src);return AGENCIES.find(a=>a.crm.some(c=>norm(c)===S))};
+
+$('fEnq').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ $('dEnq').querySelector('span').textContent='Reading '+f.name+'…';
+ try{
+  const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+  const ws=wb.Sheets['Table']||wb.Sheets[wb.SheetNames[0]];
+  const all=XLSX.utils.sheet_to_json(ws,{defval:''});
+  rows=all.map(r=>({src:String(r['Source']).trim(),dt:parseDate(r['Enquiry Date']),proj:String(r['Project']||'').trim(),cust:String(r['Customer']||''),ch:String(r['Channel Name']||'').trim(),branch:String(r['Owner Branch']||'').trim()})).filter(r=>r.dt);
+  const days=[...new Set(rows.map(r=>key(r.dt)))].sort().reverse();
+  $('day').innerHTML=days.map(d=>`<option>${esc(d)}</option>`).join('');
+  $('dEnq').classList.add('ok');$('dEnq').querySelector('span').textContent=f.name+' · '+all.length+' enquiries';
+  load();render();
+ }catch(err){$('dEnq').querySelector('span').textContent='Could not read that file: '+err.message}
+});
+$('day').addEventListener('change',()=>{load();render()});
+$('fMkt').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const wb=XLSX.read(await f.text(),{type:'string'});
+ csv=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}).filter(r=>norm(r['Vendor'])!=='TOTAL');
+ $('dMkt').classList.add('ok');$('dMkt').querySelector('span').textContent=f.name+' · '+csv.length+' vendor rows';
+ render();
+});
+const csvCount=a=>csv?csv.filter(r=>a.csv.includes(norm(r['Vendor']))).reduce((s,r)=>s+(+r['Total Leads']||0),0):null;
+
+function load(){const d=$('day').value;res=store.get('res:'+d)||{};texts=store.get('txt:'+d)||{};
+ const old=store.get('agency:'+d);if(old&&!res.maven)res.maven=old;$('paste').value=texts[cur]||''}
+function save(){const d=$('day').value;store.set('res:'+d,res);store.set('txt:'+d,texts)}
+
+// ---------- OCR ----------
+let worker=null;
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('could not load '+src));document.head.appendChild(s)})}
+async function getWorker(){
+ if(worker)return worker;
+ $('ocrMsg').textContent='Loading the text reader (first time only, about 12 MB)…';
+ const abs=p=>new URL(p,location.href).href;
+ await loadScript(abs('ocr/tesseract.min.js'));
+ worker=await Tesseract.createWorker('eng',1,{workerPath:abs('ocr/worker.js'),corePath:abs('ocr/'),langPath:abs('ocr'),workerBlobURL:false,cacheMethod:'none',
+  logger:m=>{if(m.status==='recognizing text')$('ocrMsg').textContent=`Reading screenshot… ${Math.round(m.progress*100)}%`}});
+ await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+ return worker;
+}
+async function toCanvas(file){
+ const bmp=await createImageBitmap(file);const k=bmp.width<1600?2:1;
+ const c=document.createElement('canvas');c.width=bmp.width*k;c.height=bmp.height*k;
+ const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);return c;
+}
+async function readImages(files){
+ files=[...files].filter(f=>/^image\//.test(f.type));if(!files.length)return;
+ try{
+  const w=await getWorker();const out=[];
+  for(let i=0;i<files.length;i++){
+   $('dImg').querySelector('span').textContent=`Reading screenshot ${i+1} of ${files.length}…`;
+   const {data}=await w.recognize(await toCanvas(files[i]));out.push(data.text.trim());
+  }
+  $('paste').value=($('paste').value.trim()?$('paste').value.trim()+'\n':'')+out.join('\n');
+  $('dImg').classList.add('ok');$('dImg').querySelector('span').textContent=`${files.length} screenshot${files.length>1?'s':''} read for ${AG().name}. Add more or paste another`;
+  $('ocrMsg').textContent='Done. Check the Agency column against the screenshots.';
+  fill();
+ }catch(e){$('ocrMsg').textContent='Could not read the screenshot: '+e.message}
+}
+$('fImg').addEventListener('change',e=>{readImages(e.target.files);e.target.value=''});
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.some(x=>/^image\//.test(x.type))){e.preventDefault();readImages(f)}});
+$('dImg').addEventListener('dragover',e=>e.preventDefault());
+$('dImg').addEventListener('drop',e=>{e.preventDefault();readImages(e.dataTransfer.files)});
+
+// ---------- parse agency rows ----------
+const FIX={O:'0',o:'0',D:'0',l:'1',I:'1','|':'1',i:'1',Z:'2',z:'2',S:'5',s:'5',T:'7',B:'8',g:'9',q:'9'};
+function lineNumber(line){
+ const parts=line.split(/\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}/);
+ if(parts.length<2)return null;
+ const tail=parts[1].split(/\s+/).map(t=>t.length<=3&&/^[OoDlI|iZzSsTBgq0-9]+$/.test(t)?t.replace(/./g,c=>FIX[c]||c):t).join(' ');
+ const n=(tail.match(/-?\d+(\.\d+)?/)||[])[0];return n===undefined?undefined:Math.round(+n);
+}
+function nameOf(line){
+ const p=line.split(/\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}/)[0];
+ return p.replace(/^\s*\d+\s+/,'').replace(/^[A-Z]{1,2}-?\d{2,3}\s+/i,'').replace(/invest\w*\s*expert|investo\w*/ig,'').replace(/\s+/g,' ').trim();
+}
+function fill(){
+ const a=AG();texts[a.id]=$('paste').value;
+ const got={},extra={};let n=0;const miss=[];
+ const view=build(a);
+ for(const line of $('paste').value.split(/\n/)){
+  const low=line.toLowerCase();if(!low.trim()||/\btotal\b/.test(low))continue;
+  let id=null,label='';
+  if(a.id==='maven'){
+   const order=[...MAVEN_MAP].sort((x,y)=>Math.max(...y.keys.map(k=>k.length))-Math.max(...x.keys.map(k=>k.length)));
+   const m=order.find(p=>p.keys.some(k=>low.includes(k)));if(m){id=m.id;label=m.name}
+  }else{
+   if(!/\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}/.test(line))continue;
+   label=nameOf(line);id=matchProject(label,view.crmProjects)||('x:'+label);
+  }
+  if(!id)continue;
+  const v=lineNumber(line);
+  if(v==null){miss.push(label);continue}
+  got[id]=(got[id]||0)+v;if(id.startsWith('x:'))extra[id]=label;n++;
+ }
+ res[a.id]=Object.assign(res[a.id]||{},got);
+ res[a.id]._extra=Object.assign(res[a.id]._extra||{},extra);
+ save();
+ $('pasteMsg').textContent=`${a.name}: matched ${n} rows to ${Object.keys(got).length} projects.`+(miss.length?` Couldn't read the number for: ${miss.join(', ')}. Type it in below.`:'');
+ render();
+}
+function matchProject(label,projects){
+ const lw=words(label).filter(w=>!STOP.has(w));if(!lw.length)return null;
+ const df={};for(const p of projects)for(const w of new Set(words(p)))df[w]=(df[w]||0)+1;
+ let best=null,bs=0;
+ for(const p of projects){const pw=new Set(words(p));let s=0;for(const w of lw)if(pw.has(w))s+=1/df[w];if(s>bs){bs=s;best=p}}
+ return bs>=0.5?'c:'+best:null;
+}
+$('bPaste').addEventListener('click',fill);
+$('bClear').addEventListener('click',()=>{const a=AG();delete res[a.id];texts[a.id]='';$('paste').value='';save();$('pasteMsg').textContent=a.name+' cleared.';render()});
+
+// ---------- build one agency's view ----------
+const AG=()=>AGENCIES.find(a=>a.id===cur);
+function build(a){
+ const day=$('day').value;const R=res[a.id]||{};
+ const d=rows.filter(r=>key(r.dt)===day&&agOf(r.src)===a);
+ const by={};
+ for(const r of d){const p=by[r.proj]||(by[r.proj]={valid:0,live:0,xl:0,oth:0,test:0,branch:r.branch});
+  if(/test/i.test(r.cust)){p.test++;continue}
+  p.valid++;if(/^website$/i.test(r.ch))p.live++;else if(/^excel$/i.test(r.ch))p.xl++;else p.oth++;}
+ const xlTimes=d.filter(r=>/^excel$/i.test(r.ch)&&!/test/i.test(r.cust)).map(r=>r.dt.getHours()*60+r.dt.getMinutes());
+ const crmProjects=Object.keys(by).filter(p=>branchRegion(by[p].branch)!=='Delhi NCR');
+ const zero=()=>({valid:0,live:0,xl:0,oth:0,test:0});
+ const SK=['valid','live','xl','oth','test'];const add=(s,b)=>{if(b)for(const k of SK)s[k]+=b[k]};
+ let lines=[];const used=new Set();
+ if(a.id==='maven'){
+  for(const m of MAVEN_MAP){
+   if(!m.crm){lines.push({id:m.id,region:'Delhi NCR',name:m.name,crm:'marketing CSV',a:R[m.id],s:null});continue}
+   const s=zero();for(const c of m.crm){used.add(c);add(s,by[c])}
+   lines.push({id:m.id,region:m.region,name:m.name,crm:m.crm.join(' + ')||'no CRM project',a:R[m.id],s});
+  }
+ }else{
+  for(const p of crmProjects){used.add(p);const s=zero();add(s,by[p]);lines.push({id:'c:'+p,region:branchRegion(by[p].branch),name:p,crm:p,a:R['c:'+p],s})}
+  for(const [id,label] of Object.entries(R._extra||{}))if(!lines.some(l=>l.id===id))lines.push({id,region:'Not in CRM',name:label,crm:'no CRM leads',a:R[id],s:zero()});
+  lines.push({id:'ncr',region:'Delhi NCR',name:'Delhi NCR total',crm:'marketing CSV',a:R.ncr,s:null});
+ }
+ const unm=a.id==='maven'?Object.entries(by).filter(([p])=>!used.has(p)&&branchRegion(by[p].branch)!=='Delhi NCR'):[];
+ const regions=[...new Set(lines.map(l=>l.region))].sort((x,y)=>(x==='Delhi NCR')-(y==='Delhi NCR')||(x==='Not in CRM')-(y==='Not in CRM'));
+ const regs=regions.map(rg=>{
+  const ps=lines.filter(l=>l.region===rg);const t={a:0,hasA:false,...zero()};
+  for(const p of ps){if(p.a!=null){t.a+=p.a;t.hasA=true}add(t,p.s)}
+  if(rg==='Delhi NCR'){const c=csvCount(a);t.ncr=c;t.valid=c??0}
+  return{rg,ps,t};
+ });
+ const T={a:0,hasA:false,...zero()};
+ for(const {t} of regs){if(t.hasA){T.a+=t.a;T.hasA=true}for(const k of['valid','live','xl','oth','test'])T[k]+=t[k]}
+ return{a,regs,T,unm,crmProjects,xlTimes,ncrCrm:csvCount(a)};
+}
+
+// ---------- render ----------
+let LAST=[];
+function render(){
+ $('tabs').innerHTML=AGENCIES.map(a=>`<button role="tab" data-ag="${a.id}" aria-selected="${a.id===cur}">${esc(a.name)}</button>`).join('');
+ $('agName').textContent=AG().name;
+ if(!rows.length)return;
+ const day=$('day').value;
+ LAST=AGENCIES.map(build);
+ const G={a:0,v:0,xl:0};
+ $('tAll').innerHTML='<tr><th>Agency</th><th>Agency results</th><th>CRM</th><th>Diff</th><th>Live</th><th>Excel</th><th>Test removed</th><th>Delhi NCR (CSV)</th></tr>'+LAST.map(({a,T,ncrCrm})=>{
+  G.a+=T.a;G.v+=T.valid;G.xl+=T.xl;
+  return `<tr><td><a class="ag" data-ag="${a.id}">${esc(a.name)}</a></td><td>${T.hasA?T.a:'–'}</td><td>${T.valid}</td><td>${T.hasA?badge(T.valid-T.a):'–'}</td><td>${T.live}</td><td>${T.xl}</td><td>${T.test}</td><td>${ncrCrm??'–'}</td></tr>`}).join('')
+  +`<tr class="tot"><td>Total</td><td>${G.a}</td><td>${G.v}</td><td>${badge(G.v-G.a)}</td><td></td><td>${G.xl}</td><td></td><td></td></tr>`;
+ const V=LAST.find(v=>v.a.id===cur);
+ let vt=`${day}: across all agencies the CRM has ${G.v} leads against ${G.a} agency results (${sgn(G.v-G.a)}).`;
+ if(G.xl)vt+=` ${G.xl} came in a bulk Excel upload. Check whether that's another day's backlog.`;
+ $('verdict').textContent=vt;
+ const {a,regs,T,unm,xlTimes}=V;
+ $('agTitle').textContent=a.name+': region summary';
+ const tm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
+ $('agSrc').textContent=`CRM sources: ${a.crm.join(', ')} · marketing CSV vendor: ${a.csv.join(', ')}.`+(xlTimes.length?` Excel upload ${tm(Math.min(...xlTimes))}–${tm(Math.max(...xlTimes))}.`:'');
+ const isN=rg=>rg==='Delhi NCR';
+ $('tReg').innerHTML='<tr><th>Region</th><th>Agency</th><th>CRM</th><th>Diff</th><th>Live</th><th>Live diff</th><th>Excel</th><th>Test</th></tr>'+regs.map(({rg,t})=>{
+  const hasC=!isN(rg)||t.ncr!=null;
+  return `<tr><td>${esc(rg)}${isN(rg)?' (marketing CSV)':''}</td><td>${t.hasA?t.a:'–'}</td><td>${hasC?t.valid:'–'}</td><td>${t.hasA&&hasC?badge(t.valid-t.a):'–'}</td><td>${isN(rg)?'–':t.live}</td><td>${t.hasA&&!isN(rg)?badge(t.live-t.a):'–'}</td><td>${isN(rg)?'–':t.xl}</td><td>${isN(rg)?'n/a':t.test}</td></tr>`}).join('')
+  +`<tr class="tot"><td>Total</td><td>${T.hasA?T.a:'–'}</td><td>${T.valid}</td><td>${T.hasA?badge(T.valid-T.a):'–'}</td><td>${T.live}</td><td></td><td>${T.xl}</td><td>${T.test}</td></tr>`;
+ const inp=p=>`<input class="inp" data-id="${esc(p.id)}" inputmode="numeric" value="${p.a??''}" aria-label="Agency results ${esc(p.name)}">`;
+ $('regions').innerHTML=regs.map(({rg,ps,t})=>{
+  if(isN(rg))return `<div class="region"><h2>Delhi NCR</h2><p>CRM count is the marketing CSV's ${esc(a.csv.join('/'))} vendor total${t.ncr!=null?` (${t.ncr})`:' — load the CSV in step 2'}. The CSV has no project split, so only the region total is compared.</p><div class="scroll"><table><tr><th>Project</th><th>Agency</th></tr>${ps.map(p=>`<tr><td>${esc(p.name)}</td><td>${inp(p)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${t.hasA?t.a:'–'}</td></tr></table></div></div>`;
+  return `<div class="region"><h2>${esc(rg)}</h2><p>Agency ${t.hasA?t.a:'–'} · CRM ${t.valid} · live ${t.live} · Excel ${t.xl} · test removed ${t.test}</p><div class="scroll"><table><tr><th>Project</th><th>Agency</th><th>CRM</th><th>Diff</th><th>Live</th><th>Live diff</th><th>Excel</th><th>Other</th><th>Test</th></tr>${ps.map(p=>`<tr><td>${esc(p.name)}${p.crm!==p.name?`<br><span class="note">${esc(p.crm)}</span>`:''}</td><td>${inp(p)}</td><td>${p.s.valid}</td><td>${p.a!=null?badge(p.s.valid-p.a):'–'}</td><td>${p.s.live}</td><td>${p.a!=null?badge(p.s.live-p.a):'–'}</td><td>${p.s.xl}</td><td>${p.s.oth}</td><td>${p.s.test}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${t.hasA?t.a:'–'}</td><td>${t.valid}</td><td>${t.hasA?badge(t.valid-t.a):'–'}</td><td>${t.live}</td><td>${t.hasA?badge(t.live-t.a):'–'}</td><td>${t.xl}</td><td>${t.oth}</td><td>${t.test}</td></tr></table></div></div>`}).join('')
+  ||'<div class="region"><p>No CRM leads for this agency on this date. Load its screenshots to record its results anyway.</p></div>';
+ $('unm').hidden=!unm.length;
+ $('tUnm').innerHTML='<tr><th>CRM project</th><th>Owner branch</th><th>Valid</th><th>Live</th><th>Excel</th><th>Test</th></tr>'+unm.map(([p,b])=>`<tr><td>${esc(p||'(blank)')}</td><td>${esc(b.branch)}</td><td>${b.valid}</td><td>${b.live}</td><td>${b.xl}</td><td>${b.test}</td></tr>`).join('');
+}
+function pick(id){cur=id;$('paste').value=texts[cur]||'';$('pasteMsg').textContent='';$('dImg').classList.remove('ok');$('dImg').querySelector('span').textContent='Choose this agency\'s screenshots, or press Ctrl+V to paste one';render()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-ag]');if(b)pick(b.dataset.ag)});
+$('tAll').addEventListener('click',e=>{const b=e.target.closest('[data-ag]');if(b){pick(b.dataset.ag);$('tabs').scrollIntoView({behavior:'smooth'})}});
+$('regions').addEventListener('change',e=>{
+ const i=e.target.closest('.inp');if(!i)return;const a=AG();res[a.id]=res[a.id]||{};
+ const v=i.value.trim();if(v===''||isNaN(+v))delete res[a.id][i.dataset.id];else res[a.id][i.dataset.id]=Math.round(+v);
+ save();render();
+});
+$('tAg').innerHTML='<tr><th>Agency</th><th>CRM sources</th><th>Marketing CSV vendor</th></tr>'+AGENCIES.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.crm.join(', '))}</td><td>${esc(a.csv.join(', '))}</td></tr>`).join('')+'<tr><td>Never counted</td><td>Any source starting with Mcube</td><td>MCUBE</td></tr>';
+$('tMap').innerHTML='<tr><th>Region</th><th>Agency project</th><th>Keyword</th><th>CRM project</th></tr>'+MAVEN_MAP.map(m=>`<tr><td>${esc(m.region)}</td><td>${esc(m.name)}</td><td>${esc(m.keys.join(', '))}</td><td style="text-align:left;white-space:normal">${esc(m.crm?m.crm.join(' + ')||'—':'marketing CSV total')}</td></tr>`).join('');
+
+async function copy(t){try{await navigator.clipboard.writeText(t);$('copyMsg').textContent='Copied.'}catch(e){$('copyMsg').textContent='Copy was blocked by the browser.'}}
+$('bCopy').addEventListener('click',()=>{
+ if(!LAST.length)return;const L=[`*Agency lead audit – ${$('day').value}*`,'(CRM excl. test leads vs agency results)'];
+ for(const {a,regs,T} of LAST){
+  if(!T.hasA&&!T.valid)continue;
+  L.push('',`*${a.name}*: Agency ${T.hasA?T.a:'-'} | CRM ${T.valid} | Diff ${sgn(T.valid-T.a)}`);
+  for(const {rg,ps,t} of regs){if(!t.hasA&&!t.valid)continue;L.push(`${rg}: ${t.hasA?t.a:'-'} vs ${t.valid} (${sgn(t.valid-t.a)})`);
+   for(const p of ps){if(!p.s||p.a==null)continue;const df=p.s.valid-p.a;if(Math.abs(df)>=2)L.push(`  • ${p.name}: ${p.a} vs ${p.s.valid} (${sgn(df)})`)}}
+ }
+ copy(L.join('\n'));
+});
+$('bTsv').addEventListener('click',()=>{
+ if(!LAST.length)return;const L=[['Date','Agency','Region','Agency project','CRM project','Agency','CRM','Diff','Live','Excel','Other','Test'].join('\t')];
+ for(const {a,regs} of LAST)for(const {rg,ps,t} of regs){
+  if(rg==='Delhi NCR'){L.push([$('day').value,a.name,rg,'Region total','marketing CSV',t.hasA?t.a:'',t.ncr??'',t.hasA&&t.ncr!=null?t.ncr-t.a:'','','','',''].join('\t'));continue}
+  for(const p of ps)L.push([$('day').value,a.name,rg,p.name,p.crm,p.a??'',p.s.valid,p.a!=null?p.s.valid-p.a:'',p.s.live,p.s.xl,p.s.oth,p.s.test].join('\t'));
+ }
+ copy(L.join('\n'));
+});
+render();
+}
+</script>
+</body></html>

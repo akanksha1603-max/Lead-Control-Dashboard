@@ -1,0 +1,513 @@
+<title>Weekly Cost Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an auditor's working sheet
+   IDEA a tick-and-flag audit sheet: every account ticked or flagged against its screenshot
+   PICTURE account reconciliation strip: each account's report vs screenshot gap as a diverging bar
+   COLOUR white, ink #101418, warm yellow slab behind the one key figure, slate, red flag, green tick
+   TYPE Manrope 800 display + Manrope text
+   LAYOUT laptop: title + drop zone row, then verdict band with key figure left and account strip right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6670,#9aa6b1);--line:light-dark(#e3e7eb,#2a323a);--panel:light-dark(#f6f8fa,#171d23);--yel:#ffd84a;--yelink:#101418;--red:light-dark(#c62828,#ff7a72);--redbg:light-dark(#fdecea,#3a1f1f);--grn:light-dark(#1b7a3d,#5fd38a);--grnbg:light-dark(#e8f5ec,#16301f);--slate:light-dark(#46525e,#8b98a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
+h2{font-size:22px;letter-spacing:-.01em;margin:0 0 12px;font-weight:800}
+p{margin:0}
+.lede{color:var(--mute);max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:start}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;background:var(--panel);display:grid;gap:12px;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--ink);background:color-mix(in srgb,var(--yel) 18%,var(--panel))}
+.drop strong{font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+label.small{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center}
+input[type=number]{font:inherit;font-size:16px;width:6em;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.note{font-size:14px;color:var(--mute)}
+.err{color:var(--red);font-weight:600;font-size:15px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:4px}
+.shot{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);font-size:13px}
+.shot img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top left}
+.shot div{padding:6px 8px;display:flex;justify-content:space-between;gap:6px}
+.st-wait{color:var(--mute)}.st-run{color:var(--ink);font-weight:700}.st-ok{color:var(--grn);font-weight:700}.st-bad{color:var(--red);font-weight:700}
+.verdict{border-top:1px solid var(--line)}
+.tabsband{padding-block:14px 0}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line)}
+.tab{font-weight:700;font-size:15px;color:var(--mute);text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;margin-bottom:-1px;min-height:44px;display:inline-flex;align-items:center}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab:focus-visible{outline:3px solid var(--yel)}
+.grp{margin-top:18px}.grp h3{font-size:16px;margin:0 0 8px}
+.fold summary{cursor:pointer;font-weight:400;padding:0}
+.fold div{padding-left:14px}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.pill.red{background:var(--redbg);color:var(--red);border-color:transparent}.pill.grn{background:var(--grnbg);color:var(--grn);border-color:transparent}
+.review{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.rc{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.rc.warn{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.rc img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;object-position:right bottom;cursor:zoom-in;border-bottom:1px solid var(--line)}
+.rc.big{grid-column:1/-1}.rc.big img{aspect-ratio:auto;object-fit:contain;cursor:zoom-out}
+.rc .f{padding:10px 12px;display:grid;gap:8px}
+.rc .f label{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.rc .f input{font:inherit;font-size:16px;width:100%;padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.rc .w{font-size:13px;color:var(--red);font-weight:600}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;max-width:420px}.prog i{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
+.vgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:32px;align-items:start}
+.tag{display:inline-block;font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+.tag.ok{background:var(--grnbg);color:var(--grn)}.tag.bad{background:var(--redbg);color:var(--red)}.tag.ex{background:var(--panel);color:var(--mute);border:1px solid var(--line)}
+.head{font-size:clamp(26px,3.2vw,36px);line-height:1.1;letter-spacing:-.02em;font-weight:800;margin:0 0 16px}
+.key{background:var(--yel);color:var(--yelink);border-radius:12px;padding:16px 18px;display:inline-block}
+.key b{display:block;font-size:clamp(40px,5vw,60px);line-height:1;letter-spacing:-.03em;font-weight:800;white-space:nowrap}
+.key span{font-size:14px;font-weight:600}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:14px;margin-top:18px}
+.figs div{border-top:2px solid var(--ink);padding-top:8px}
+.figs b{display:block;font-size:22px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.figs span{font-size:13px;color:var(--mute)}
+.acc{display:grid;gap:0}
+.arow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.5fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.arow.h{font-size:13px;color:var(--mute);font-weight:600;padding-top:0}
+.arow .nm b{display:block;font-weight:700}.arow .nm small{color:var(--mute);font-size:13px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.amt{font-size:14px;color:var(--slate)}
+.bar{position:relative;height:18px}
+.bar::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--mute)}
+.bar i{position:absolute;top:2px;height:14px;border-radius:3px}
+.bar i.pos{left:50%;background:var(--slate)}.bar i.neg{right:50%;background:var(--slate)}
+.bar i.flag{background:var(--red)}
+.dv{font-weight:700;text-align:right;min-width:5.5em}
+.dv.flag{color:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.list li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:15px}
+.list li .ic{font-weight:800}
+.list li.ok .ic{color:var(--grn)}.list li.bad .ic{color:var(--red)}.list li.na .ic{color:var(--mute)}
+.list li small{display:block;color:var(--mute);font-size:13px}
+.issue{border-left:4px solid var(--red);background:var(--redbg);padding:10px 12px;border-radius:0 8px 8px 0}
+.issue b{display:block}
+.list li.issue,.list li.calmi{display:block}
+.calmi{border-left:4px solid var(--line);padding:6px 12px}
+.calmi b{display:block;font-weight:600}
+.calm{color:var(--mute);font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.flag td{background:var(--redbg)}
+table.tot tfoot th,table.tot tfoot td{border-top:1px solid var(--line);font-weight:600}
+table.tot tfoot tr:first-child th,table.tot tfoot tr:first-child td{border-top:2px solid var(--ink)}
+table.tot tr.cmp th,table.tot tr.cmp td{background:var(--panel);font-weight:800}
+.tk{font-weight:800;margin-right:4px}.tk.ok{color:var(--grn)}.tk.bad{color:var(--red)}.tk.na{color:var(--mute)}
+.miss{color:var(--red);font-weight:600}
+details summary{cursor:pointer;font-weight:700;padding:8px 0}
+@media(max-width:900px){.top,.vgrid,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.arow{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.arow .bar{grid-column:1/-1}.arow .amt{grid-column:1/-1}.arow.h{display:none}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+</style>
+
+<nav class="band tabsband"><div class="wrap tabs" role="tablist" aria-label="Audit type">
+  <a href="#weekly" role="tab" id="tabW" class="tab">Weekly report</a>
+  <a href="#monthly" role="tab" id="tabM" class="tab">Monthly invoice</a>
+</div></nav>
+<div id="weekly">
+<section class="band"><div class="wrap top">
+  <div>
+    <h1>Weekly cost audit</h1>
+    <p class="lede">Drop a region's zip: the weekly cost report plus the Ads Manager screenshots. The screenshots are read right here in your browser, every ad is matched to its report line, and the totals, leads, GST, service charge and payment summary are checked. Nothing is sent anywhere and no Claude usage is spent.</p>
+  </div>
+  <div class="drop" id="drop">
+    <strong>Drop the zip here</strong>
+    <p class="note">One region per zip: a cost report (.xlsx or .csv) and its screenshots (.png or .jpg). Loose files work too.</p>
+    <div class="row">
+      <label class="btn" for="pick" tabindex="0" id="pickLbl">Choose zip or files</label>
+      <input type="file" id="pick" multiple accept=".zip,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp" hidden>
+      <button class="btn ghost" id="stop" hidden>Stop</button>
+      <label class="small" for="tol">Accept a total gap up to <input type="number" id="tol" min="0" step="0.05" value="0.25"> %</label>
+    </div>
+    <p class="err" id="msg" hidden></p>
+    <div class="shots" id="shots"></div>
+  </div>
+</div></section>
+
+<section class="band verdict" id="out"></section>
+<section class="band verdict" id="rev" hidden></section>
+</div>
+<div id="monthly" hidden>
+<section class="band"><div class="wrap top">
+  <div>
+    <h1>Monthly invoice audit</h1>
+    <p class="lede">Drop the month's Maven invoices (PDF) and the Ads Manager screenshots for that month (zips or images; one folder per project is fine). The ad-spend invoices are checked against the screenshots' Amount spent totals, and every invoice's agency fee, GST and total are recalculated. Everything runs in your browser.</p>
+  </div>
+  <div class="drop" id="mdrop">
+    <strong>Drop invoices and screenshots here</strong>
+    <p class="note">Add files in one go or a few at a time; they are added together until you clear them.</p>
+    <div class="row">
+      <label class="btn" for="mpick" tabindex="0" id="mpickLbl">Choose files</label>
+      <input type="file" id="mpick" multiple accept=".zip,.pdf,.png,.jpg,.jpeg,.webp" hidden>
+      <button class="btn ghost" id="mstop" hidden>Stop</button>
+      <button class="btn ghost" id="mclear" hidden>Clear</button>
+    </div>
+    <div class="row">
+      <label class="small" for="fee">Agency fee <input type="number" id="fee" min="0" step="0.5" value="13"> % of ad spend</label>
+      <label class="small" for="mtol">Accept a gap up to <input type="number" id="mtol" min="0" step="0.01" value="0.05"> %</label>
+    </div>
+    <p class="err" id="mmsg" hidden></p>
+    <p class="note" id="mfiles"></p>
+    <div class="shots" id="mshots"></div>
+  </div>
+</div></section>
+<section class="band verdict" id="mout"></section>
+<section class="band verdict" id="mrev" hidden></section>
+</div>
+
+<script src="tess/jszip.min.js"></script>
+<script src="tess/xlsx.full.min.js"></script>
+<script src="tess/tesseract.min.js"></script>
+<script src="tess/pdf.min.js"></script>
+<script src="parse.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=(n,sign)=>{if(n==null||isNaN(n))return '—';const v=Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});return (n<0?'−':(sign&&n>0?'+':''))+'₹'+v};
+const num=v=>{if(typeof v==='number')return v;if(v==null)return null;const t=String(v).replace(/[₹,\s]/g,'');if(t===''||t==='—'||t==='-')return null;const n=parseFloat(t);return isNaN(n)?null:n};
+const norm=s=>String(s||'').replace(/â€“/g,'–').toLowerCase().replace(/[–—]/g,'-').replace(/\.\.\.|…/g,'').replace(/[^a-z0-9&]+/g,' ').trim();
+let downloads=null, current=null, stopFlag=false, ocr=null;
+(async()=>{try{downloads=await window.claude?.use?.('downloads')}catch(e){}})();
+
+/* ---------- example (real Bangalore week, shown until a zip is dropped) ---------- */
+const EXAMPLE={example:true,region:'Bangalore',file:'campaign_report_INVESTO XPERTO BANGLORE_2026-11-23_to_2026-11-29.xlsx',reportDates:'23-11-2026 to 29-11-2026',
+ accounts:[['Property Buyers',16752.86,16737.41,55,55],['Urban Kart',8965.66,8965.02,31,31],['Spiderman',18089.04,18079.89,62,62],['MV RE Mumbai',13074.17,13061.16,32,32],['MV RE NRI',13429.29,13415.26,47,47],['SkyCraft Freelance',7178.24,7168.46,13,13],['1376450979816140',33197.63,33166.07,176,176],['Nitish Lakhmani',16576.17,16543.07,102,102]].map(a=>({account:a[0],shot:'',ss:a[1],rp:a[2],ssLeads:a[3],rpLeads:a[4]})),
+ reportTotal:127136.34,reportLeads:518,ssLeads:518,missing:[],extra:[],ads:[],
+ checks:[{s:'ok',t:'Report lines add up to the TOTALS row',d:'₹1,27,136.34 and 518 leads'},{s:'ok',t:'GST is 18% on every line'},{s:'ok',t:'Same GST + service-charge multiplier on every line',d:'×1.345'},{s:'ok',t:'Payment summary adds up',d:'−78,336.21 − 1,70,998.38 + 2,17,497.00 = −31,837.59'},{s:'ok',t:'Screenshots cover the report dates',d:'23 Nov – 29 Nov 2026'},{s:'ok',t:'Every lead is accounted for',d:'518 in the report, 518 in screenshots'}]};
+
+/* ---------- file intake ---------- */
+const drop=$('drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>handle([...e.dataTransfer.files]));
+$('pick').addEventListener('change',e=>{handle([...e.target.files]);e.target.value=''});
+$('pickLbl').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('pick').click()}});
+$('stop').onclick=()=>{stopFlag=true};
+$('tol').addEventListener('change',()=>{if(current&&!current.example){render(reconcile(current.raw));(renderReview.upds||[]).forEach(f=>f())}});
+
+function say(t){const m=$('msg');m.textContent=t||'';m.hidden=!t}
+
+async function handle(files){
+  say('');
+  let report=null, images=[];
+  try{
+    for(const f of files){
+      const n=f.name.toLowerCase();
+      if(n.endsWith('.zip')){
+        const z=await JSZip.loadAsync(f);
+        for(const [p,e] of Object.entries(z.files)){
+          if(e.dir||/(^|\/)(__macosx|\.)/i.test(p))continue;
+          const b=p.toLowerCase(), base=p.split('/').pop();
+          if(/\.(xlsx|xls|csv)$/.test(b)&&!report)report={name:base,buf:await e.async('arraybuffer')};
+          else if(/\.(png|jpe?g|webp)$/.test(b)){const type=b.endsWith('png')?'image/png':b.endsWith('webp')?'image/webp':'image/jpeg';images.push(new File([await e.async('blob')],base,{type}))}
+        }
+      }else if(/\.(xlsx|xls|csv)$/.test(n)&&!report)report={name:f.name,buf:await f.arrayBuffer()};
+      else if(/\.(png|jpe?g|webp)$/.test(n))images.push(f);
+    }
+  }catch(e){return say('Could not open that zip. Check it is a normal .zip file.')}
+  if(!report)return say('No cost report (.xlsx or .csv) found in what you dropped.');
+  if(!images.length)return say('No screenshots (.png or .jpg) found in what you dropped.');
+  let rep;
+  try{rep=parseReport(report)}catch(e){return say('Could not read the cost report: '+e.message)}
+  images.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  await readShots(rep,images);
+}
+
+/* ---------- cost report ---------- */
+function parseReport({name,buf}){
+  const wb=XLSX.read(buf,{type:'array'});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const low=r=>r.map(c=>String(c??'').trim().toLowerCase());
+  let h=-1,col={};
+  for(let i=0;i<A.length;i++){const L=low(A[i]);if(L.some(c=>c.includes('campaign'))&&L.includes('spent')){h=i;
+    col.name=L.findIndex(c=>c.includes('campaign name')||c==='campaign');col.res=L.indexOf('results');col.sp=L.indexOf('spent');
+    col.gst=L.findIndex(c=>c.replace(/\s/g,'')==='spent+gst');col.fin=L.findIndex(c=>c.replace(/\s/g,'')==='spent+gst+sc');break}}
+  if(h<0)throw new Error('no header row with "Campaign name" and "Spent"');
+  const rows=[];let totals=null;
+  for(let i=h+1;i<A.length;i++){const r=A[i];const nm=r[col.name];const lab=low(r).join(' ');
+    if(/^\s*totals?\b/i.test(String(nm??''))||(!nm&&rows.length&&num(r[col.sp])!=null&&!lab.includes('payment'))){totals={res:num(r[col.res]),sp:num(r[col.sp]),gst:num(r[col.gst]),fin:num(r[col.fin])};break}
+    if(!nm||lab.includes('payment summary'))break;
+    rows.push({name:String(nm).replace(/â€“/g,'–').trim(),res:num(r[col.res])||0,sp:num(r[col.sp])||0,gst:col.gst>=0?num(r[col.gst]):null,fin:col.fin>=0?num(r[col.fin]):null});
+  }
+  const find=re=>{for(const r of A){const i=r.findIndex(c=>re.test(String(c??'')));if(i>=0){const v=r.slice(i+1).map(num).find(x=>x!=null);return v??0}}return null};
+  let dates=null;for(const r of A)for(const c of r){const m=String(c??'').match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})\s*(?:-|to)\s*(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/i);if(m&&!dates)dates=[m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'),m[6]+'-'+m[5].padStart(2,'0')+'-'+m[4].padStart(2,'0')]}
+  if(!dates){const m=name.match(/(\d{4}-\d{2}-\d{2})_to_(\d{4}-\d{2}-\d{2})/);if(m)dates=[m[1],m[2]]}
+  let firm=null;for(const r of A)for(const c of r){const m=String(c??'').match(/firm name:\s*(.+)/i);if(m)firm=m[1].trim()}
+  return {file:name,firm,rows,totals,dates,pay:{prev:find(/previous remaining/i),bill:find(/total bill/i),paid:find(/total paid/i),rem:find(/total remaining/i)}};
+}
+
+/* ---------- screenshots: read in the browser with Tesseract ---------- */
+async function getOcr(note){
+  if(ocr)return ocr;
+  const base=new URL('tess/',location.href).href;
+  note('Loading the text reader (about 9 MB, first time only)…');
+  ocr=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base+'eng.wasm?l=',gzip:false,cacheMethod:'none'});
+  return ocr;
+}
+function prep(img){ /* enlarge 2.5x, grey, stretch contrast: Tesseract reads small UI text far better */
+  const s=2.5,c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){let v=(p[i]*.299+p[i+1]*.587+p[i+2]*.114-51)/165.75*255;v=v<0?0:v>255?255:v;p[i]=p[i+1]=p[i+2]=v}
+  g.putImageData(d,0,0);return c;
+}
+/* second look at the Amount spent total: crop that one cell from the original image, undo a blue selection highlight, enlarge 4x and read it as one line */
+let ocr2=null;
+async function refineTotal(img,p,scale){
+  if(!p||!p.cell)return sanity(p);
+  try{
+    if(!ocr2){const base=new URL('tess/',location.href).href;ocr2=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base+'eng.wasm?l=',gzip:false,cacheMethod:'none'});await ocr2.setParameters({tessedit_pageseg_mode:'7'})}
+    const c=p.cell,x0=Math.max(0,Math.floor(c.x0/scale)),y0=Math.max(0,Math.floor(c.y0/scale)),w=Math.min(img.width-x0,Math.ceil((c.x1-c.x0)/scale)),hh=Math.min(img.height-y0,Math.ceil((c.y1-c.y0)/scale));
+    if(w<8||hh<6)return sanity(p);
+    const f=4,cv=document.createElement('canvas');cv.width=w*f;cv.height=hh*f;const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,x0,y0,w,hh,0,0,cv.width,cv.height);
+    const d=g.getImageData(0,0,cv.width,cv.height),px=d.data;
+    const W=cv.width,H=cv.height,isB=i=>px[i+2]-px[i]>100&&px[i+2]>150&&px[i]<140;
+    const rowHit=[];for(let y=0;y<H;y++){let n=0;for(let x=0;x<W;x++)if(isB((y*W+x)*4))n++;rowHit[y]=n>W*.12}
+    let by0=rowHit.indexOf(true),by1=rowHit.lastIndexOf(true),bx0=1e9,bx1=-1;
+    if(by0>=0)for(let y=by0;y<=by1;y++)for(let x=0;x<W;x++)if(isB((y*W+x)*4)){if(x<bx0)bx0=x;if(x>bx1)bx1=x}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;let v=px[i]*.299+px[i+1]*.587+px[i+2]*.114;if(by0>=0&&x>=bx0&&x<=bx1&&y>=by0&&y<=by1)v=255-v;v=(v-60)/(230-60)*255;v=v<0?0:v>255?255:v;px[i]=px[i+1]=px[i+2]=v}
+    g.putImageData(d,0,0);
+    const pad=document.createElement('canvas');pad.width=cv.width+60;pad.height=cv.height+60;const pg=pad.getContext('2d');pg.fillStyle='#fff';pg.fillRect(0,0,pad.width,pad.height);pg.drawImage(cv,30,30);
+    const r=await ocr2.recognize(pad);
+    const fixD=t=>{const d=String(t).replace(/[^\d.,]/g,'');return /^\d{5,9}$/.test(d)?d.slice(0,-2)+'.'+d.slice(-2):t};const toks=(r.data.words||[]).map(w=>({c:amountCands(fixD(w.text)),x:w.bbox.x1})).filter(t=>t.c.length).sort((a,b)=>b.x-a.x);
+    const R=toks.length?toks[0].c:[];if(!R.length)return sanity(p);
+    const F=p.totalCands||[],same=R.filter(v=>F.some(x=>Math.abs(x-v)<.061));
+    const rowMin=(p.rows||[]).reduce((a,r)=>a+Math.min(...r.cands),0);
+    const pick=L=>{const t=[...L].sort((a,b)=>a-b);return t.find(v=>v>=rowMin-1)??t[t.length-1]};
+    if(same.length){p.total=same.find(v=>Math.abs(v-p.total)<.061)??pick(same);p.totalCands=same;p.guessed=false;p.estimated=false;p.confirmed=true}
+    else if(p.total==null||p.estimated){p.total=pick(R);p.totalCands=R;p.estimated=false;p.guessed=true;delete p.error}
+    else{const wasGuess=p.guessed;p.totalCands=[...new Set([...R,...F])];if(wasGuess)p.total=pick(R);p.guessed=true}
+  }catch(e){}
+  return sanity(p);
+}
+// last check: a total must agree with leads x cost-per-lead and with the rows above it, when those are visible
+function sanity(p){
+  if(!p||p.total==null)return p;
+  const C=[...new Set([p.total,...(p.totalCands||[])])];if(C.length<2)return p;
+  const res=p.totalResults,cpr=(p.totalCpr||[]).filter(x=>x>0);
+  const rs=(p.rows||[]).length?(p.rows||[]).reduce((a,r)=>a+Math.min(...r.cands),0):null;
+  const okC=c=>res>0&&cpr.some(x=>Math.abs(c-res*x)<=res*.006+1);
+  const okR=c=>rs!=null&&Math.abs(c-rs)<=1;
+  let good=C.filter(c=>okC(c)&&okR(c));if(!good.length)good=C.filter(okC);if(!good.length)good=C.filter(okR);
+  if(good.length===1&&good[0]!==p.total){p.total=good[0];p.totalCands=[good[0]];p.guessed=false;p.checkedBy='leads'}
+  else if(good.length===1){p.totalCands=[good[0]];p.guessed=false}
+  return p;
+}
+async function readShots(rep,images){
+  const box=$('shots');box.innerHTML='';
+  const urls=images.map(f=>URL.createObjectURL(f));
+  const cards=images.map((f,i)=>{const d=document.createElement('div');d.className='shot';d.innerHTML=`<img alt="" src="${urls[i]}"><div><span>${esc(f.name.replace(/\.[^.]+$/,''))}</span><span class="st-wait">Waiting</span></div>`;box.append(d);return d.querySelector('div span:last-child')});
+  $('stop').hidden=false;$('pick').disabled=true;stopFlag=false;$('rev').hidden=true;
+  const note=t=>{$('out').innerHTML=`<div class="wrap"><p class="calm">${esc(t)}</p><div class="prog"><i id="pg"></i></div></div>`};
+  note(`Reading ${images.length} screenshots. Each takes about 10 to 30 seconds.`);
+  let w;try{w=await getOcr(note)}catch(e){$('stop').hidden=true;$('pick').disabled=false;return say('The text reader could not load. Reload the page and try again.')}
+  const shots=[];
+  for(let i=0;i<images.length&&!stopFlag;i++){
+    const s=cards[i];s.className='st-run';s.textContent='Reading';
+    note(`Reading screenshot ${i+1} of ${images.length}: ${images[i].name}`);const pg=$('pg');if(pg)pg.style.width=(i/images.length*100)+'%';
+    try{
+      const img=await createImageBitmap(images[i]);const c=prep(img);
+      const r=await w.recognize(c,{},{blocks:true,text:true});
+      const lines=[];(r.data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>lines.push(l))));
+      const p=await refineTotal(img,parseShot({words:lines.flatMap(l=>l.words||[]),lines,text:r.data.text},c.width),2.5);
+      if(p.error&&p.total==null)throw new Error(p.error);
+      shots.push({file:images[i].name,url:urls[i],account:p.account||images[i].name.replace(/\.[^.]+$/,''),from:p.from,to:p.to,totalSpent:p.total,estimated:p.estimated,totalCands:p.totalCands,totalResults:p.totalResults,guessed:p.guessed,rows:p.rows});
+      s.className='st-ok';s.textContent='Read';
+    }catch(e){shots.push({file:images[i].name,url:urls[i],account:images[i].name.replace(/\.[^.]+$/,''),from:null,to:null,totalSpent:null,totalCands:[],totalResults:null,rows:[],failed:String(e.message||e)});s.className='st-bad';s.textContent='Type in';}
+  }
+  $('stop').hidden=true;$('pick').disabled=false;
+  if(!shots.length){$('out').innerHTML='';return}
+  const raw={rep,shots,failed:[]};
+  const a=reconcile(raw);renderReview(raw);render(a);
+}
+function shotWarn(s){
+  if(s.failed)return 'Could not read this one. Type the Amount spent total and leads from the image.';
+  if(s.totalSpent==null)return 'Amount spent total not found. Type it from the image.';
+  if(s.estimated&&!s.ok)return 'Hidden in the screenshot, so estimated from leads × cost per lead. Type the exact amount.';
+  const vis=s.rows.reduce((a,r)=>a+(r.spent??Math.min(...r.cands)),0);
+  if(s.totalSpent+1<vis)return 'Total is less than the ad rows. Check it against the image.';
+  if((s.guessed||s.totalCands.length>1)&&!s.fits)return 'Check this total against the image.';
+  if(!s.fits)return 'This account does not match the report. Check the figures against the image.';
+  return '';
+}
+function renderReview(raw){
+  const el=$('rev');el.hidden=false;
+  el.innerHTML=`<div class="wrap"><h2>What was read from each screenshot</h2><p class="calm" style="margin-bottom:14px">Compare each figure with its image and correct anything that was misread; the audit below updates as you type. Click an image to enlarge it.</p><div class="review" id="rvw"></div></div>`;
+  const g=$('rvw');renderReview.upds=[];
+  raw.shots.forEach((s,i)=>{const d=document.createElement('div');d.className='rc';
+    d.innerHTML=`<img alt="Screenshot ${esc(s.file)}" src="${s.url}"><div class="f">
+      <label>Account<input type="text" data-k="account" value="${esc(s.account)}"></label>
+      <label>Amount spent ₹<input type="number" step="0.01" inputmode="decimal" data-k="totalSpent" value="${s.totalSpent??''}"></label>
+      <label>Leads<input type="number" step="1" inputmode="numeric" data-k="totalResults" value="${s.totalResults??''}"></label>
+      <span class="w"></span><span class="note">${esc(s.file)}</span></div>`;
+    const upd=()=>{const w=shotWarn(s);d.querySelector('.w').textContent=w;d.classList.toggle('warn',!!w&&!s.ok)};
+    d.querySelector('img').onclick=()=>d.classList.toggle('big');
+    d.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',()=>{const k=inp.dataset.k;
+      s[k]=k==='account'?inp.value:(inp.value===''?null:num(inp.value));if(k==='totalSpent'){s.totalCands=[s.totalSpent];s.guessed=false;s.ok=true}
+      upd();clearTimeout(renderReview.t);renderReview.t=setTimeout(()=>{render(reconcile(raw));renderReview.upds.forEach(f=>f())},250)}));
+    upd();renderReview.upds.push(upd);g.append(d)});
+}
+
+/* ---------- matching ---------- */
+function nameOk(rp,ss){const w=norm(ss).split(' ');if(w.length<3)return true;const s=w.slice(0,-1).join(' '),r=norm(rp);return r.startsWith(s)||r.includes(s)||norm(ss).startsWith(r)}
+function reconcile(raw){
+  const {rep,shots,failed}=raw;
+  /* the same ad can appear twice in a report (two dash characters in its name); Ads Manager shows it once, so add such lines together */
+  const grp=new Map();rep.rows.forEach(r=>{const k=norm(r.name);const g=grp.get(k);if(g){g.sp=+(g.sp+r.sp).toFixed(2);g.res+=r.res;g.n++}else grp.set(k,{...r,n:1})});
+  const R=[...grp.values()].map((r,i)=>({...r,i,acc:null}));
+  const cands=[],shares=[];
+  shots.forEach(s=>s.rows.forEach(row=>{delete row.spent}));
+  shots.forEach((s,si)=>s.rows.forEach((row,ri)=>R.forEach(r=>{if(r.sp<=0)return;
+    const cv=row.cands.reduce((b,c)=>Math.abs(c-r.sp)<Math.abs(b-r.sp)?c:b,row.cands[0]);
+    const d=Math.abs(r.sp-cv),tol=Math.max(60,.02*cv);if(d>tol)return;
+    const resKnown=row.results!=null;if(resKnown&&row.results!==r.res&&!(row.results===0&&r.res===0))return;
+    const nok=nameOk(r.name,row.name);if(!nok&&!resKnown&&d>2)return;
+    cands.push({d:d+(nok?0:50)+(resKnown?0:20),r,si,ri,cv})})));
+  cands.sort((a,b)=>a.d-b.d);
+  const usedRow=new Set();
+  for(const c of cands){const k=c.si+':'+c.ri;if(c.r.done||usedRow.has(k))continue;c.r.done=true;const row=shots[c.si].rows[c.ri];row.spent=c.cv;c.r.ssSpent=c.cv;usedRow.add(k);shares.push({r:c.r,si:c.si,amt:c.r.sp,res:c.r.res})}
+  /* rows not matched yet: decide what the ₹ sign did to the number */
+  shots.forEach(s=>{let room=(s.totalSpent??0)-s.rows.reduce((a,r)=>a+(r.spent??0),0);
+    s.rows.forEach(r=>{if(r.spent!=null)return;if(r.cands.includes(0)){r.spent=0;return}
+      const nz=r.cands.filter(c=>c>0);let pick=null;
+      if(r.results>0&&r.cpr&&r.cpr.length){let best=Infinity;nz.forEach(c=>r.cpr.forEach(p=>{const e=Math.abs(c-r.results*p);if(e<best){best=e;pick=c}}))}
+      if(pick==null)pick=[...nz].sort((a,b)=>a-b).find(c=>c<=room+1)??Math.min(...nz);
+      r.spent=pick;room-=pick})});
+  /* one report line can cover the same ad in several accounts: try sums of 2-4 leftover rows */
+  const left=()=>{const v=[];shots.forEach((s,si)=>s.rows.forEach((row,ri)=>{if(!usedRow.has(si+':'+ri)&&row.spent>=1)v.push({si,ri,row})}));return v};
+  R.filter(r=>!r.done&&r.sp>0).sort((a,b)=>b.sp-a.sp).forEach(r=>{
+    const V=left().sort((x,y)=>(nameOk(r.name,y.row.name)?1:0)-(nameOk(r.name,x.row.name)?1:0)).slice(0,14);let best=null;const tol=Math.max(60,.02*r.sp);
+    (function go(st,pk,sum,ld,unk){if(pk.length>=2){const d=Math.abs(sum-r.sp);if((unk?d<=Math.max(30,.01*r.sp):d<=tol&&ld===r.res)&&(!best||d<best.d))best={d,pk:[...pk]}}
+      if(pk.length>=4)return;for(let k=st;k<V.length;k++){const o=V[k];pk.push(o);go(k+1,pk,sum+o.row.spent,ld+(o.row.results||0),unk||o.row.results==null);pk.pop()}})(0,[],0,0,false);
+    if(best){r.done=true;r.split=best.pk.length;const tot=best.pk.reduce((a,o)=>a+o.row.spent,0);r.ssSpent=+tot.toFixed(2);
+      best.pk.forEach(o=>{usedRow.add(o.si+':'+o.ri);shares.push({r,si:o.si,amt:r.sp*o.row.spent/tot,res:o.row.results??0})})}});
+  const missing=[];
+  shots.forEach((s,si)=>s.rows.forEach((row,ri)=>{if(!usedRow.has(si+':'+ri)&&row.spent>=1)missing.push({account:s.account,shot:s.file,name:row.name,spent:row.spent,results:row.results,si,ri})}));
+  /* rows hidden below the fold: total minus visible rows */
+  const pools=shots.map((s,si)=>{if(s.totalSpent==null)return {si,amt:0};const vis=s.rows.reduce((a,r)=>a+r.spent,0);const visL=s.rows.some(r=>r.results==null)?null:s.rows.reduce((a,r)=>a+(r.results||0),0);
+    return {si,amt:+(s.totalSpent-vis).toFixed(2),leads:(s.totalResults!=null&&visL!=null)?s.totalResults-visL:null}}).filter(p=>p.amt>5).sort((a,b)=>b.amt-a.amt);
+  for(const p of pools){
+    const U=R.filter(r=>!r.done&&r.sp>0).slice(0,16);let best=null;
+    const tol=Math.max(60,.02*p.amt);
+    (function go(start,pick,sum,leads){if(pick.length){const d=Math.abs(sum-p.amt);if(d<=tol&&(p.leads==null||leads===p.leads)&&(!best||d<best.d))best={d,pick:[...pick]}}
+      if(pick.length>=4)return;for(let k=start;k<U.length;k++){pick.push(U[k]);go(k+1,pick,sum+U[k].sp,leads+U[k].res);pick.pop()}})(0,[],0,0);
+    if(best)best.pick.forEach(r=>{r.done=true;r.hidden=true;shares.push({r,si:p.si,amt:r.sp,res:r.res})})}
+  const extra=R.filter(r=>!r.done&&r.sp>=1);
+  const tolP=Math.max(0,num($('tol').value)??.25);
+  const accounts=shots.map((s,si)=>{const mine=shares.filter(x=>x.si===si);const rp=+mine.reduce((a,x)=>a+x.amt,0).toFixed(2);
+    s.fits=s.totalSpent!=null&&Math.abs(rp-s.totalSpent)<=Math.max(50,s.totalSpent*tolP/100);
+    return {account:s.account,shot:s.file,ss:s.totalSpent??0,rp,ssLeads:s.totalResults,rpLeads:mine.reduce((a,x)=>a+x.res,0)}});
+  R.forEach(r=>{r.accs=[...new Set(shares.filter(x=>x.r===r).map(x=>shots[x.si].account))]});
+  const reportTotal=rep.totals?.sp??+R.reduce((a,r)=>a+r.sp,0).toFixed(2);
+  const reportLeads=rep.totals?.res??R.reduce((a,r)=>a+r.res,0);
+  /* checks */
+  const checks=[];const sumSp=rep.rows.reduce((a,r)=>a+r.sp,0),sumRes=rep.rows.reduce((a,r)=>a+r.res,0);
+  if(rep.totals){const ok=Math.abs(sumSp-rep.totals.sp)<.06&&sumRes===rep.totals.res;checks.push({s:ok?'ok':'bad',t:'Report lines add up to the TOTALS row',d:ok?`${inr(rep.totals.sp)} and ${rep.totals.res} leads`:`Lines add to ${inr(sumSp)} / ${sumRes} leads; TOTALS row says ${inr(rep.totals.sp)} / ${rep.totals.res}`})}
+  else checks.push({s:'na',t:'No TOTALS row found in the report'});
+  const gstRows=rep.rows.filter(r=>r.gst!=null&&r.sp>0);
+  if(gstRows.length){const bad=gstRows.filter(r=>Math.abs(r.gst-r.sp*1.18)>.06);checks.push({s:bad.length?'bad':'ok',t:'GST is 18% on every line',d:bad.length?bad.map(r=>r.name).slice(0,3).join('; '):''})}
+  const finRows=rep.rows.filter(r=>r.fin!=null&&r.sp>=10);
+  if(finRows.length){const ratios=finRows.map(r=>r.fin/r.sp).sort((a,b)=>a-b);const med=ratios[ratios.length>>1];const bad=finRows.filter(r=>Math.abs(r.fin/r.sp-med)>.002);
+    checks.push({s:bad.length?'bad':'ok',t:'Same GST + service-charge multiplier on every line',d:(bad.length?`${bad.length} line(s) differ: ${bad.slice(0,2).map(r=>r.name).join('; ')}. `:'')+`Most lines use ×${med.toFixed(3)}`})}
+  const P=rep.pay;
+  if(P.prev!=null&&P.bill!=null&&P.rem!=null){const calc=P.prev-P.bill+(P.paid||0);const ok=Math.abs(calc-P.rem)<.06;const billOk=rep.totals?.fin==null||Math.abs(rep.totals.fin-P.bill)<.06;
+    checks.push({s:ok&&billOk?'ok':'bad',t:'Payment summary adds up',d:`${inr(P.prev)} − ${inr(P.bill)} + ${inr(P.paid||0)} = ${inr(calc)}`+(ok?'':`, but the report says ${inr(P.rem)}`)+(billOk?'':`. Total bill differs from the TOTALS row (${inr(rep.totals.fin)})`)})}
+  if(rep.dates){const off=shots.filter(s=>s.from&&s.to&&(s.from!==rep.dates[0]||s.to!==rep.dates[1]));const unseen=shots.filter(s=>!s.from).length;
+    checks.push({s:off.length?'bad':'ok',t:'Screenshots cover the report dates',d:off.length?`${off.map(s=>s.file).join(', ')} show a different date range`:`${fmtD(rep.dates[0])} – ${fmtD(rep.dates[1])}`+(unseen?` (${unseen} screenshot(s) without a readable date)`:'')})}
+  const ssLeads=shots.every(s=>s.totalResults!=null)?shots.reduce((a,s)=>a+s.totalResults,0):null;
+  const blank=shots.filter(s=>s.totalSpent==null);if(blank.length)checks.push({s:'bad',t:`${blank.length} screenshot(s) have no Amount spent total yet`,d:blank.map(s=>s.file).join(', ')});
+  if(ssLeads!=null)checks.push({s:ssLeads===reportLeads?'ok':'bad',t:'Every lead is accounted for',d:`${reportLeads} in the report, ${ssLeads} in screenshots`});
+  const ads=R.filter(r=>r.sp>0).map(r=>({name:r.name,account:r.accs.length?r.accs.join(' + '):'—',rp:r.sp,ss:r.hidden?null:r.ssSpent??null,res:r.res,note:[r.n>1?`${r.n} report lines for this ad, added together`:'',r.split?`Shown in ${r.split} screenshot rows, added together`:'',!r.done?'Not in any screenshot':r.hidden?'Below the visible rows; matched from the account total':''].filter(Boolean).join('. ')}));
+  const CODES={'P-081':'Pune','B-003':'Bangalore','C-001':'Chennai','H-001':'Hyderabad','M-031':'Investo Mumbai','M-100':'Investo Sanjeev','N-001':'Noida'};
+  const code=(rep.rows[0]?.name.match(/^[A-Z]-\d{3}/)||[])[0];
+  const region=CODES[code]||(rep.firm||rep.file).replace(/campaign_report_|\.(xlsx|xls|csv)$/gi,'').replace(/\s*_\d{4}-\d{2}-\d{2}_to_\d{4}-\d{2}-\d{2}/,'').replace(/investo\s*x?perto?|investo expert/ig,'').replace(/_/g,' ').trim()||rep.file;
+  return {raw,shots:shots.map(s=>({file:s.file,account:s.account,ss:s.totalSpent,leads:s.totalResults})),region:region.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),file:rep.file,reportDates:rep.dates?fmtD(rep.dates[0])+' to '+fmtD(rep.dates[1]):'',accounts,reportTotal,reportLeads,ssLeads,missing,extra,ads,checks};
+}
+function fmtD(s){const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+
+/* ---------- render ---------- */
+function render(a){
+  current=a;
+  const ss=a.accounts.reduce((x,y)=>x+y.ss,0), diff=+(a.reportTotal-ss).toFixed(2);
+  const tolPct=Math.max(0,num($('tol').value)??.25), within=Math.abs(diff)<=ss*tolPct/100;
+  const badChecks=a.checks.filter(c=>c.s==='bad');
+  const leadsOff=a.ssLeads!=null&&a.ssLeads!==a.reportLeads;
+  const problems=badChecks.length+(within?0:1);
+  const ok=problems===0;
+  const head=ok?`${a.region}: the cost matches the screenshots`:`${a.region}: ${problems} ${problems===1?'thing':'things'} to check`;
+  const sub=ok?`The report is ${inr(Math.abs(diff))} ${diff<=0?'below':'above'} Ads Manager, within the ${tolPct}% allowed for late Meta updates.`:within?`The total is within ${tolPct}%, but a report check failed.`:`The total gap of ${inr(Math.abs(diff))} is more than the ${tolPct}% allowed for late Meta updates.`;
+  const maxD=Math.max(50,...a.accounts.map(x=>Math.abs(x.rp-x.ss)));
+  const accTol=x=>Math.max(50,x.ss*tolPct/100);
+  const accRows=a.accounts.map(x=>{const d=+(x.rp-x.ss).toFixed(2),w=Math.min(50,Math.abs(d)/maxD*50),fl=!within&&Math.abs(d)>accTol(x);
+    return `<div class="arow"><div class="nm"><b>${esc(x.account)}</b>${x.shot?`<small>${esc(x.shot.replace(/\.[^.]+$/,''))}</small>`:''}</div>
+    <div class="amt num">${inr(x.rp)}<br>vs ${inr(x.ss)}</div>
+    <div class="bar" aria-hidden="true"><i class="${d<0?'neg':'pos'}${fl?' flag':''}" style="width:${w}%"></i></div>
+    <div class="dv num${fl?' flag':''}">${inr(d,true)}</div></div>`}).join('');
+  const SH=a.shots||a.accounts.map(x=>({file:x.shot,account:x.account,ss:x.ss,leads:x.ssLeads}));
+  const leadsKnown=a.ssLeads!=null, leadsOk=!leadsKnown||a.ssLeads===a.reportLeads;
+  const tick=(ok,na)=>na?'<span class="tk na">–</span>':ok?'<span class="tk ok">✓</span>':'<span class="tk bad">✕</span>';
+  const totTable=`<div class="scroll"><table class="tot"><thead><tr><th>Screenshot</th><th>Ad account</th><th class="n">Amount spent (total)</th><th class="n">Leads</th></tr></thead><tbody>${SH.map(x=>`<tr><td>${esc((x.file||'').replace(/\.[^.]+$/,''))}</td><td>${esc(x.account)}</td><td class="n">${x.ss==null?'<span class="miss">not read</span>':inr(x.ss)}</td><td class="n">${x.leads??'—'}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><th colspan="2">All screenshots</th><td class="n"><b>${inr(ss)}</b></td><td class="n"><b>${leadsKnown?a.ssLeads:'—'}</b></td></tr>
+    <tr><th colspan="2">Cost report TOTALS (Spent)</th><td class="n"><b>${inr(a.reportTotal)}</b></td><td class="n"><b>${a.reportLeads}</b></td></tr>
+    <tr class="cmp"><th colspan="2">Difference (report − screenshots)</th><td class="n">${tick(within)} ${inr(diff,true)}</td><td class="n">${tick(leadsOk,!leadsKnown)} ${leadsKnown?(a.reportLeads-a.ssLeads>0?'+':'')+(a.reportLeads-a.ssLeads):'not read'}</td></tr></tfoot></table></div>
+    <p class="note" style="margin-top:8px">Each screenshot's Amount spent total (the bottom row of the Amount spent column) is added up and compared with the report's TOTALS. No ad or project names are used, so it works even when the names differ.</p>`;
+  const cls=within?'calmi':'issue';
+  const issues=[...a.missing.map(m=>`<li class="${cls}"><b>${within?'Screenshot row':'Missing from report'}: ${esc(m.name||'(name not readable)')}</b><span class="note">${esc(m.account)} · ${inr(m.spent)}${m.results!=null?` · ${m.results} leads`:''} · ${esc(m.shot)}</span></li>`),
+    ...a.extra.map(r=>`<li class="${cls}"><b>${within?'Report line':'In report but not in any screenshot'}: ${esc(r.name)}</b><span class="note">${inr(r.sp)} · ${r.res} leads${within?'':'. Send the screenshot of the account running it.'}</span></li>`)].join('');
+  const checks=a.checks.map(c=>`<li class="${c.s}"><span class="ic">${c.s==='ok'?'✓':c.s==='bad'?'✕':'–'}</span><span>${esc(c.t)}${c.d?`<small>${esc(c.d)}</small>`:''}</span></li>`).join('');
+  const adRows=a.ads.map(r=>{const d=r.ss==null?null:+(r.rp-r.ss).toFixed(2);const fl=r.account==='—';return `<tr class="${fl?'flag':''}"><td>${esc(r.name)}</td><td>${esc(r.account)}</td><td class="n">${r.res}</td><td class="n">${inr(r.rp)}</td><td class="n">${r.ss==null?'—':inr(r.ss)}</td><td class="n">${d==null?'—':inr(d,true)}</td><td>${esc(r.note)}</td></tr>`}).join('');
+  $('out').innerHTML=`<div class="wrap">
+  <div class="vgrid">
+    <div>
+      <span class="tag ${a.example?'ex':ok?'ok':'bad'}">${a.example?'Example: last week’s Bangalore audit':ok?'Cost is correct':'Needs checking'}</span>
+      <p class="head">${esc(head)}</p>
+      <div class="key"><b>${inr(diff,true)}</b><span>report minus screenshots</span></div>
+      <p class="calm" style="margin-top:12px">${esc(sub)}</p>
+      <div class="figs">
+        <div><b>${inr(a.reportTotal)}</b><span>Report spent</span></div>
+        <div><b>${inr(ss)}</b><span>Screenshots amount spent</span></div>
+        <div><b>${a.reportLeads}${a.ssLeads!=null?' / '+a.ssLeads:''}</b><span>${a.ssLeads!=null?'Leads, report / screens':'Leads in report'}</span></div>
+      </div>
+    </div>
+    <div>
+      <h2>Amount spent: screenshots vs report</h2>
+      ${totTable}
+    </div>
+  </div>
+  <div class="cols" style="margin-top:36px">
+    <div><h2>Report checks</h2><ul class="list">${checks}</ul></div>
+    <div><h2>${within?'Ad-by-ad matching':'Likely causes of the gap'}</h2>
+      <p class="calm" style="margin-bottom:10px">${within?'A guide only: ads are paired by spend and leads, with names used as a hint, because names can differ between the report and Ads Manager. The total check decides the verdict.':'Ads paired by spend and leads (names only as a hint). These could not be paired and probably explain the gap.'}</p>
+      ${issues?(within?`<details><summary>${a.missing.length+a.extra.length} lines not paired one to one</summary><ul class="list">${issues}</ul></details>`:`<ul class="list">${issues}</ul>`):`<p class="calm">Every screenshot ad paired with a report line.</p>`}
+      <details${within?'':' open'}><summary>By ad account</summary><div class="acc"><div class="arow h"><div>Account</div><div>Report vs screenshot</div><div style="text-align:center">Gap</div><div style="text-align:right">Diff</div></div>${accRows}</div></details>
+    </div>
+  </div>
+  ${a.ads.length?`<details style="margin-top:28px"><summary>Every ad, matched line by line (${a.ads.length})</summary>
+  <div class="row" style="margin:6px 0 10px">${downloads?'<button class="btn ghost" id="csv">Save as CSV</button>':''}<span class="note">${esc(a.file)}</span></div>
+  <div class="scroll"><table><thead><tr><th>Ad</th><th>Account</th><th class="n">Leads</th><th class="n">Report</th><th class="n">Screenshot</th><th class="n">Diff</th><th>Note</th></tr></thead><tbody>${adRows}</tbody></table></div></details>`:''}
+  </div>`;
+  const b=$('csv');if(b)b.onclick=()=>saveCsv(a);
+}
+async function saveCsv(a){
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[['Ad','Account','Leads','Report spent','Screenshot spent','Diff','Note'].map(q).join(',')].concat(a.ads.map(r=>[r.name,r.account,r.res,r.rp,r.ss??'',r.ss==null?'':(r.rp-r.ss).toFixed(2),r.note].map(q).join(',')));
+  try{await downloads.save({filename:`cost-audit-${a.region.replace(/\W+/g,'-').toLowerCase()}.csv`,data:lines.join('\n')})}catch(e){}
+}
+render(EXAMPLE);
+window.CA={esc,inr,num,norm,prep,getOcr,refineTotal,parseShot:window.parseShot};
+}
+</script>
+<script src="month.js"></script>
