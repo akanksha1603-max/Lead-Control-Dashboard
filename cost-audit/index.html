@@ -324,14 +324,16 @@ async function readShots(rep,images){
       const lines=[];(r.data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>lines.push(l))));
       const p=await refineTotal(img,parseShot({words:lines.flatMap(l=>l.words||[]),lines,text:r.data.text},c.width),2.5);
       if(p.error&&p.total==null)throw new Error(p.error);
-      shots.push({file:images[i].name,url:urls[i],account:p.account||images[i].name.replace(/\.[^.]+$/,''),from:p.from,to:p.to,totalSpent:p.total,estimated:p.estimated,totalCands:p.totalCands,totalResults:p.totalResults,guessed:p.guessed,rows:p.rows});
+      shots.push({file:images[i].name,url:urls[i],account:p.account||images[i].name.replace(/\.[^.]+$/,''),from:p.from,to:p.to,totalSpent:p.total,estimated:p.estimated,totalCands:p.totalCands||(p.total!=null?[p.total]:[]),totalResults:p.totalResults,guessed:p.guessed,rows:p.rows||[]});
       s.className='st-ok';s.textContent='Read';
     }catch(e){shots.push({file:images[i].name,url:urls[i],account:images[i].name.replace(/\.[^.]+$/,''),from:null,to:null,totalSpent:null,totalCands:[],totalResults:null,rows:[],failed:String(e.message||e)});s.className='st-bad';s.textContent='Type in';}
   }
   $('stop').hidden=true;$('pick').disabled=false;
   if(!shots.length){$('out').innerHTML='';return}
   const raw={rep,shots,failed:[]};
-  const a=reconcile(raw);renderReview(raw);render(a);
+  shots.forEach(s=>{s.rows=Array.isArray(s.rows)?s.rows.filter(r=>r&&Array.isArray(r.cands)&&r.cands.length):[];s.totalCands=s.totalCands||[]});
+  try{renderReview(raw)}catch(e){console.error(e)}
+  try{render(reconcile(raw))}catch(e){console.error(e);$('out').innerHTML=`<div class="wrap"><p class="calm">All ${shots.length} screenshots were read, but the automatic matching hit a problem (${esc(String(e.message||e))}). Check the figures in the boxes above and correct any that look wrong; the audit refreshes as you type.</p></div>`}
 }
 function shotWarn(s){
   if(s.failed)return 'Could not read this one. Type the Amount spent total and leads from the image.';
