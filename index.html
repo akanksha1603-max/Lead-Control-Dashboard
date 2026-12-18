@@ -366,6 +366,7 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
       <button class="rail-item" data-view="v7"><span class="num">07</span><span><span class="lbl">Lead Audit</span><span class="desc">Agency results vs CRM, daily</span></span></button>
       <button class="rail-item" data-view="v8"><span class="num">08</span><span><span class="lbl">Weekly Cost Audit</span><span class="desc">Agency spend report vs screenshots</span></span></button>
       <button class="rail-item" data-view="v9"><span class="num">09</span><span><span class="lbl">Monthly Cost Audit</span><span class="desc">Invoices vs screenshots, city totals</span></span></button>
+      <button class="rail-item" data-view="v10"><span class="num">10</span><span><span class="lbl">MoM Mailer</span><span class="desc">Send each Sales Head their MoM</span></span></button>
     </nav>
     <div class="rail-foot">Runs entirely in this browser tab.<br>Nothing is uploaded to a server.</div>
   </aside>
@@ -842,6 +843,32 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
     <section class="view" id="v9">
       <div class="view-head"><div><h1>Monthly Cost Audit</h1><p>Monthly invoices (PDF) against Ads Manager screenshots. Drop the invoice PDFs and one zip of screenshots per city; you get totals by city and an Excel download. <a href="cost-audit/#monthly" target="_blank" rel="noopener">Open in its own tab ↗</a></p></div></div>
       <iframe class="audit-frame" data-src="cost-audit/?embed=1#monthly" title="Monthly Cost Audit"></iframe>
+    </section>
+    <section class="view" id="v10">
+      <div class="view-head"><div><h1>MoM Mailer</h1><p>Drop the Minutes of Meeting files, check who each one goes to, and send them all from your Gmail in one click, in the same format you send by hand.</p></div></div>
+      <div class="card">
+        <h2>1 · Meeting date and CC</h2>
+        <div class="mail-grid">
+          <div class="field"><label for="mom-date">Meeting date</label><input type="date" id="mom-date"></div>
+          <div class="field"><label for="mom-cc">CC (on every mail)</label><input type="text" id="mom-cc"></div>
+        </div>
+        <p class="mini-note" id="mom-subject-preview" style="margin-top:8px;"></p>
+      </div>
+      <div class="card">
+        <h2>2 · Drop the MoM files</h2>
+        <p class="mini-note">One file per Sales Head, named with their name, e.g. <b>Pulkit Minutes of Meeting.docx</b>. Word or PDF. The Sales Head is picked from the file name; change it in the table if needed.</p>
+        <input type="file" id="mom-files" accept=".docx,.doc,.pdf" multiple style="margin-top:8px;">
+      </div>
+      <div class="card">
+        <h2>3 · Check and send</h2>
+        <div id="mom-body"><p class="mini-note">No files yet.</p></div>
+        <div class="btn-row" style="margin-top:12px;"><button class="btn btn-primary" id="mom-sendall" type="button" disabled>Send ticked MoMs</button><span class="mini-note" id="mom-status" style="margin-left:10px;"></span></div>
+        <div id="mom-preview" style="margin-top:14px;"></div>
+      </div>
+      <details class="card">
+        <summary style="cursor:pointer;font-weight:600;">Sales Heads list (email and location used in the mail)</summary>
+        <div id="mom-heads" style="margin-top:10px;"></div>
+      </details>
     </section>
     <section class="view" id="v6">
       <div class="view-head">
@@ -7053,6 +7080,153 @@ document.addEventListener('DOMContentLoaded', function(){
    templates, Source / Location masters and thresholds. Only the link itself
    (and the API key) stay in each browser.
    ============================================================ */
+/* ============================================================
+   MoM Mailer — one mail per Sales Head with their Minutes of Meeting
+   file attached, in the exact format sent by hand:
+   Subject "Minutes of Meeting - MOM 17th December 2026", body
+   "Dear Sir, Please find attached the Minutes of Meeting (MOM) covering
+   the key points discussed regarding <Location>. …", CC Dev / Tushar /
+   Vishal. Sent through the same Apps Script link as the report mails.
+   ============================================================ */
+var MOM = { files: [] };
+MOM.DEFAULT_HEADS = [
+  {name:'Pulkit Dhuria', email:'pulkit@investoxpert.com', loc:'Noida Location'},
+  {name:'Punit Sethia', email:'punit.sethia@investoxpert.com', loc:'Noida Location'},
+  {name:'Chetan', email:'chetan@investoxpert.com', loc:'Noida Location'},
+  {name:'Biswajit Ghosh', email:'biswajit.ghosh@investoxpert.com', loc:'Noida Location'},
+  {name:'Birjesh Srivastava', email:'birjesh.srivastava@investoxpert.com', loc:'Noida Location'},
+  {name:'Uday Pratap Singh', email:'uday@investoxpert.com', loc:'Noida Location'},
+  {name:'Santanu Ghosh', email:'santanu.ghosh@investoxpert.com', loc:'All Location'},
+  {name:'Sanjiv Tiwari', email:'sanjiv.tiwari@investoxpert.com', loc:'NRI & Mumbai Location'},
+  {name:'Mayank Bisht', email:'mayank.bisht@investoxpert.com', loc:'Mumbai Location'},
+  {name:'Amit Madan', email:'amit@investoxpert.com', loc:'Pune Location'}
+];
+MOM.conf = function(){
+  const S = Utils.Settings;
+  if(!S.momMail) S.momMail = {};
+  const c = S.momMail;
+  if(!Array.isArray(c.heads) || !c.heads.length) c.heads = MOM.DEFAULT_HEADS.map(h=>Object.assign({}, h));
+  if(c.cc === undefined) c.cc = 'devender.makkar@investoxpert.com, performancemarketing@investoxpert.com, vishal.raheja@investoxpert.com';
+  if(c.sign === undefined) c.sign = 'Akanksha';
+  if(!c.sent) c.sent = {};
+  return c;
+};
+MOM.esc = s=> Utils.escapeHtml(String(s==null?'':s));
+MOM.ordinal = function(iso){
+  const d = iso ? new Date(iso+'T00:00:00') : new Date(); const n = d.getDate();
+  const suf = (n%100>=11 && n%100<=13) ? 'th' : ({1:'st',2:'nd',3:'rd'}[n%10] || 'th');
+  return n + suf + ' ' + d.toLocaleDateString('en-GB',{month:'long'}) + ' ' + d.getFullYear();
+};
+MOM.subject = ()=> 'Minutes of Meeting - MOM ' + MOM.ordinal(document.getElementById('mom-date').value);
+MOM.html = function(loc){
+  const c = MOM.conf();
+  return '<div dir="ltr"><p>Dear Sir,</p><p>Please find attached the <strong>Minutes of Meeting (MOM)</strong> covering the key points discussed regarding ' + MOM.esc(loc) + '.</p><p>Kindly review the same.</p><p>Regards,<br><strong>' + MOM.esc(c.sign) + '</strong></p></div>';
+};
+MOM.text = loc=> 'Dear Sir,\n\nPlease find attached the Minutes of Meeting (MOM) covering the key points discussed regarding ' + loc + '.\n\nKindly review the same.\n\nRegards,\n' + MOM.conf().sign;
+/* Pick the Sales Head from the file name: first name counts double, so
+   "Santanu" and "Biswajit" are not confused by the shared "Ghosh". */
+MOM.matchHead = function(fname){
+  const t = ' ' + String(fname).toLowerCase().replace(/\.[a-z0-9]+$/,'').replace(/[^a-z]+/g,' ') + ' ';
+  let best = -1, score = 0, tie = false;
+  MOM.conf().heads.forEach((h,i)=>{
+    const parts = String(h.name||'').toLowerCase().split(/\s+/).filter(x=>x.length>=3);
+    let sc = 0; parts.forEach((p,j)=>{ if(t.indexOf(' '+p+' ')>=0) sc += j===0 ? 2 : 1; });
+    if(sc > score){ score = sc; best = i; tie = false; } else if(sc && sc === score) tie = true;
+  });
+  return score && !tie ? best : -1;
+};
+MOM.addFiles = function(list){
+  Array.from(list||[]).forEach(f=>{
+    if(MOM.files.some(x=>x.file.name===f.name && x.file.size===f.size)) return;
+    const hi = MOM.matchHead(f.name);
+    MOM.files.push({file:f, head:hi, on: hi>=0, status:''});
+  });
+  MOM.render();
+};
+MOM.sentKey = r=> (document.getElementById('mom-date').value||'') + '|' + ((MOM.conf().heads[r.head]||{}).email||'');
+MOM.render = function(){
+  const c = MOM.conf(), el = document.getElementById('mom-body');
+  document.getElementById('mom-subject-preview').innerHTML = 'Subject: <b>' + MOM.esc(MOM.subject()) + '</b>';
+  if(!MOM.files.length){ el.innerHTML = '<p class="mini-note">No files yet.</p>'; document.getElementById('mom-sendall').disabled = true; return; }
+  const opts = sel=> '<option value="-1">— pick Sales Head —</option>' + c.heads.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>${MOM.esc(h.name)}</option>`).join('');
+  el.innerHTML = `<table class="attach-table"><tr><th>Send?</th><th>File</th><th>Sales Head</th><th>To</th><th>"…regarding"</th><th>Status</th><th></th><th></th></tr>` +
+    MOM.files.map((r,i)=>{ const h = c.heads[r.head]; const prev = c.sent[MOM.sentKey(r)];
+      return `<tr data-i="${i}" style="${r.on?'':'opacity:.55'}"><td><input type="checkbox" class="mom-on" ${r.on?'checked':''}></td><td>${MOM.esc(r.file.name)}</td>
+      <td><select class="mom-head">${opts(r.head)}</select></td><td>${h?MOM.esc(h.email):'<span style="color:var(--red)">—</span>'}</td>
+      <td>${h?MOM.esc(h.loc):''}</td><td class="mom-st">${MOM.esc(r.status || (prev ? 'Already sent today at '+prev : ''))}</td>
+      <td><button class="btn btn-sm mom-prev" type="button">Preview</button></td><td><button class="btn btn-sm mom-x" type="button" title="Remove">✕</button></td></tr>`; }).join('') + '</table>';
+  el.querySelectorAll('tr[data-i]').forEach(tr=>{
+    const r = MOM.files[+tr.dataset.i];
+    tr.querySelector('.mom-on').onchange = ev=>{ r.on = ev.target.checked; MOM.render(); };
+    tr.querySelector('.mom-head').onchange = ev=>{ r.head = +ev.target.value; r.on = r.head>=0; MOM.render(); };
+    tr.querySelector('.mom-x').onclick = ()=>{ MOM.files.splice(+tr.dataset.i,1); MOM.render(); };
+    tr.querySelector('.mom-prev').onclick = ()=> MOM.preview(r);
+  });
+  const n = MOM.files.filter(r=>r.on && r.head>=0).length;
+  const b = document.getElementById('mom-sendall'); b.disabled = !n; b.textContent = n ? `Send ${n} MoM mail${n===1?'':'s'}` : 'Send ticked MoMs';
+};
+MOM.preview = function(r){
+  const h = MOM.conf().heads[r.head];
+  document.getElementById('mom-preview').innerHTML = h ? `<div style="border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:13px;"><div style="margin-bottom:8px;"><b>To:</b> ${MOM.esc(h.email)}<br><b>CC:</b> ${MOM.esc(document.getElementById('mom-cc').value)}<br><b>Subject:</b> ${MOM.esc(MOM.subject())}<br><b>Attachment:</b> ${MOM.esc(r.file.name)}</div>${MOM.html(h.loc)}</div>` : '<p class="mini-note">Pick the Sales Head first.</p>';
+};
+MOM.b64 = f=> new Promise((ok,bad)=>{ const fr = new FileReader(); fr.onload = ()=> ok(String(fr.result).split(',')[1]||''); fr.onerror = ()=> bad(fr.error); fr.readAsDataURL(f); });
+MOM.mime = n=> /\.pdf$/i.test(n) ? 'application/pdf' : /\.doc$/i.test(n) ? 'application/msword' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+MOM.sendOne = async function(r){
+  const h = MOM.conf().heads[r.head], url = (M2M.conf().senderUrl||'').trim();
+  if(!h || !h.email) throw new Error('No email for this Sales Head');
+  if(!url) throw new Error('Add the Apps Script link in New & Not Connected → Email first');
+  const payload = {action:'sendReport', to:h.email, cc:document.getElementById('mom-cc').value.trim(), subject:MOM.subject(), htmlBody:MOM.html(h.loc), textBody:MOM.text(h.loc),
+    attachment:{name:r.file.name, mimeType:MOM.mime(r.file.name), base64: await MOM.b64(r.file)}};
+  try{
+    const res = await fetch(url, {method:'POST', body:JSON.stringify(payload)});
+    const j = await res.json().catch(()=>null);
+    if(j && j.error) throw new Error(j.error);
+    return 'Sent ✓';
+  }catch(err){
+    if(err && /no email|add the|invalid|token|quota|limit|exception|recipient|bad request|unknown action/i.test(err.message)) throw err;
+    await fetch(url, {method:'POST', mode:'no-cors', body:JSON.stringify(payload)});
+    return 'Sent (check Gmail Sent folder)';
+  }
+};
+MOM.sendAll = async function(){
+  const c = MOM.conf(), rows = MOM.files.filter(r=>r.on && r.head>=0);
+  if(!rows.length) return;
+  const again = rows.filter(r=> c.sent[MOM.sentKey(r)]).map(r=> c.heads[r.head].name);
+  if(!window.confirm(`Send ${rows.length} MoM mail(s) for ${MOM.ordinal(document.getElementById('mom-date').value)}?` + (again.length ? `\n\nAlready sent for this date: ${again.join(', ')} — they will get it again.` : ''))) return;
+  const btn = document.getElementById('mom-sendall'); btn.disabled = true;
+  let ok = 0, bad = 0;
+  for(const r of rows){
+    r.status = 'Sending…'; MOM.render(); btn.disabled = true;
+    try{ r.status = await MOM.sendOne(r); r.on = false; ok++;
+      c.sent[MOM.sentKey(r)] = new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}); Utils.saveSettings(); }
+    catch(e){ r.status = '✕ ' + (e.message||e); bad++; }
+    MOM.render();
+  }
+  document.getElementById('mom-status').textContent = `${ok} sent` + (bad ? `, ${bad} failed (see Status)` : '') + '.';
+};
+MOM.renderHeads = function(){
+  const c = MOM.conf(), el = document.getElementById('mom-heads');
+  el.innerHTML = `<table class="attach-table"><tr><th>Sales Head (name as in the file name)</th><th>Email</th><th>"…discussed regarding"</th><th></th></tr>` +
+    c.heads.map((h,i)=>`<tr data-i="${i}"><td><input class="mom-h" data-k="name" value="${MOM.esc(h.name)}"></td><td><input class="mom-h" data-k="email" value="${MOM.esc(h.email)}"></td><td><input class="mom-h" data-k="loc" value="${MOM.esc(h.loc)}"></td><td><button class="btn btn-sm mom-hx" type="button" title="Remove">✕</button></td></tr>`).join('') +
+    `</table><div class="btn-row" style="margin-top:8px;"><button class="btn btn-sm" id="mom-hadd" type="button">+ Add Sales Head</button><span class="mini-note" style="margin-left:8px;">Signed as <input id="mom-sign" value="${MOM.esc(c.sign)}" style="width:140px;"></span></div>`;
+  el.querySelectorAll('.mom-h').forEach(inp=> inp.onchange = ()=>{ c.heads[+inp.closest('tr').dataset.i][inp.dataset.k] = inp.value.trim(); Utils.saveSettings(); MOM.render(); });
+  el.querySelectorAll('.mom-hx').forEach(b=> b.onclick = ()=>{ c.heads.splice(+b.closest('tr').dataset.i,1); Utils.saveSettings(); MOM.files.forEach(r=>{ r.head = MOM.matchHead(r.file.name); }); MOM.renderHeads(); MOM.render(); });
+  document.getElementById('mom-hadd').onclick = ()=>{ c.heads.push({name:'',email:'',loc:''}); Utils.saveSettings(); MOM.renderHeads(); };
+  document.getElementById('mom-sign').onchange = ev=>{ c.sign = ev.target.value.trim(); Utils.saveSettings(); };
+};
+MOM.init = function(){
+  const c = MOM.conf(), d = document.getElementById('mom-date'), cc = document.getElementById('mom-cc');
+  if(!d) return;
+  const t = new Date(); d.value = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  cc.value = c.cc;
+  d.onchange = ()=> MOM.render();
+  cc.onchange = ()=>{ c.cc = cc.value.trim(); Utils.saveSettings(); };
+  document.getElementById('mom-files').onchange = ev=>{ MOM.addFiles(ev.target.files); ev.target.value = ''; };
+  document.getElementById('mom-sendall').onclick = ()=> MOM.sendAll();
+  MOM.renderHeads(); MOM.render();
+};
+document.addEventListener('DOMContentLoaded', ()=>{ try{ MOM.init(); }catch(e){ console.error(e); } });
+
 var SYNC = { LOCAL_KEYS: ['m1pMasterLive','sharedSync','googleApiKey','liveConnections'], snapshot:{}, timer:null, busy:false };
 SYNC.conf = function(){ if(!Utils.Settings.sharedSync) Utils.Settings.sharedSync = {url:'', by:'', lastSync:'', lastBy:''}; return Utils.Settings.sharedSync; };
 SYNC.url = function(){ return (SYNC.conf().url||'').trim(); };
