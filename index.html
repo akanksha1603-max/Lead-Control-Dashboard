@@ -1271,7 +1271,7 @@ Utils.DEFAULT_MAIL_TEMPLATES = [
   {
     id:'4qt-standard', name:'4QT Standard', kind:'4qt',
     subject:'Project Mapping Update - {{project}} - Source:{{source}}',
-    body:`Hi Ram Sir,
+    body:`Hi Tarushi,
 
 Please do the project Mapping as per the below details.
 
@@ -1291,7 +1291,7 @@ Thank you`
   {
     id:'lsq-standard', name:'LeadSquared Standard', kind:'lsq',
     subject:'Project Mapping Update - {{project}} - Source:{{source}}',
-    body:`Hi Ram Sir,
+    body:`Hi Tarushi,
 
 Please do the project Mapping as per the below details.
 
@@ -4173,7 +4173,7 @@ M2.renderDispositionCheck = function(leads){
   M2._renderDispositionGrouped(dispRows);
   M2._renderDispositionHeadline(dispRows);
 
-  document.getElementById('m2-dl-wrongnc').onclick = ()=> Utils.downloadExcel(M2._dispositionFilteredRows || wrongNotConnected, cols, 'not_connected_with_contact_evidence.xlsx');
+  document.getElementById('m2-dl-wrongnc').onclick = ()=> Utils.downloadExcel(M2._dispositionFilteredRows || wrongNotConnected, cols, M2.dispFileName(M2._dispositionFilteredRows || wrongNotConnected));
 
   const perCcBtn = document.getElementById('m2-dl-wrongnc-percc');
   if(perCcBtn){
@@ -4224,6 +4224,20 @@ M2._renderDispositionGrouped = function(rows){
    equivalent via its own row + team total), then each Team Member's count,
    then their individual remarks underneath — for whoever currently has the
    table filtered to whatever subset they want exported this way. */
+/* File name for wrong-disposition downloads: "<Team> --- <Location>".
+   One Sales Head in the rows -> "<Head> Team", several -> "All Teams";
+   one location -> that city, several -> "All Locations". */
+M2.dispFileName = function(rows){
+  const uniq = f=> Array.from(new Set((rows||[]).map(f).filter(Boolean)));
+  const heads = uniq(l=> l.salesHead), locs = uniq(l=> l.areaRegion && l.areaRegion !== '(Region unknown)' ? l.areaRegion : '');
+  // 4QT heads often carry their city ("Mayank Bisht-Mumbai"): drop it, the location follows after "---".
+  const headName = h=> String(h).replace(/\s*[-–]\s*[^-–]*[A-Za-z][^-–]*$/, '').trim() || String(h);
+  const teamNames = Array.from(new Set(heads.map(headName)));
+  const team = teamNames.length === 1 ? Utils.titleCase(teamNames[0]) + ' Team' : 'All Teams';
+  const loc = locs.length === 1 ? locs[0] : (locs.length ? 'All Locations' : 'Location unknown');
+  const now = new Date(), dd = String(now.getDate()).padStart(2,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+now.getFullYear();
+  return (team + ' --- ' + loc + ' - Wrong Disposition ' + dd).replace(/[\\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim() + '.xlsx';
+};
 M2.downloadDispositionGrouped = function(rows){
   if(!rows.length){ Utils.toast('No rows to export — check your current filters.'); return; }
   const byHead = {};
@@ -4248,7 +4262,7 @@ M2.downloadDispositionGrouped = function(rows){
   ws['!cols'] = [{wch:14},{wch:24},{wch:22},{wch:26},{wch:16},{wch:22},{wch:22},{wch:50},{wch:40}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Wrong Disposition');
-  XLSX.writeFile(wb, 'wrong_disposition_by_sales_head.xlsx');
+  XLSX.writeFile(wb, M2.dispFileName(rows));
 };
 
 /* One Excel file, one sheet per Sales Head (Cost Centre) — each sheet holds a
@@ -4300,7 +4314,7 @@ M2.downloadDispositionByCostCentre = function(flaggedLeads){
     const ws = XLSX.utils.aoa_to_sheet(sheet.aoa);
     XLSX.utils.book_append_sheet(wb, ws, uniqueName);
   });
-  XLSX.writeFile(wb, 'wrong_disposition_by_cost_centre.xlsx');
+  XLSX.writeFile(wb, M2.dispFileName(flaggedLeads));
   Utils.toast(`Exported ${sheets.length} Sales Head sheet(s) — split apart and forward each one individually.`);
 };
 
@@ -6155,7 +6169,8 @@ M4.cleanTeam = function(){ return M4.team.filter(m=> (m.name||'').trim() || (m.e
 M4.allTemplates = function(){
   // Single CRM (4QT) for all regions now — LeadSquared templates are no longer offered.
   const all = Utils.Settings.mailTemplates;
-  const list = (all && all.length) ? all : Utils.DEFAULT_MAIL_TEMPLATES;
+  // Mapping mails now go to Tarushi: older saved templates still greeting "Ram Sir" are switched over.
+  const list = ((all && all.length) ? all : Utils.DEFAULT_MAIL_TEMPLATES).map(t=> t && typeof t.body === 'string' && /^\s*Hi Ram Sir,/.test(t.body) ? Object.assign({}, t, {body: t.body.replace(/^(\s*)Hi Ram Sir,/, '$1Hi Tarushi,')}) : t);
   const qt = list.filter(t=>t.kind!=='lsq');
   return qt.length ? qt : Utils.DEFAULT_MAIL_TEMPLATES.filter(t=>t.kind!=='lsq');
 };
