@@ -111,10 +111,11 @@ details summary{cursor:pointer;font-weight:700;padding:8px 0}
 @media(prefers-reduced-motion:reduce){.drop{transition:none}}
 </style>
 
-<nav class="band tabsband"><div class="wrap tabs" role="tablist" aria-label="Audit type">
+<nav class="band tabsband" id="tabsband"><div class="wrap tabs" role="tablist" aria-label="Audit type">
   <a href="#weekly" role="tab" id="tabW" class="tab">Weekly report</a>
   <a href="#monthly" role="tab" id="tabM" class="tab">Monthly invoice</a>
 </div></nav>
+<script>if(/[?&]embed=1/.test(location.search))document.getElementById('tabsband').hidden=true;</script>
 <div id="weekly">
 <section class="band"><div class="wrap top">
   <div>
@@ -132,6 +133,7 @@ details summary{cursor:pointer;font-weight:700;padding:8px 0}
     </div>
     <p class="err" id="msg" hidden></p>
     <div class="shots" id="shots"></div>
+    <div id="wkSaved" class="note" style="margin-top:12px"></div>
   </div>
 </div></section>
 
@@ -156,6 +158,10 @@ details summary{cursor:pointer;font-weight:700;padding:8px 0}
     <div class="row">
       <label class="small" for="fee">Agency fee <input type="number" id="fee" min="0" step="0.5" value="13"> % of ad spend</label>
       <label class="small" for="mtol">Accept a gap up to <input type="number" id="mtol" min="0" step="0.01" value="0.05"> %</label>
+    </div>
+    <div class="row">
+      <label class="small" for="mmonth">Month <input type="month" id="mmonth"></label>
+      <label class="small" for="wtol">Weekly vs monthly gap allowed <input type="number" id="wtol" min="0" step="0.1" value="1"> %</label>
     </div>
     <p class="err" id="mmsg" hidden></p>
     <p class="note" id="mfiles"></p>
@@ -440,9 +446,28 @@ function reconcile(raw){
 }
 function fmtD(s){const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
 
+/* ---------- weeks saved for the monthly check (shared with the Monthly page through this browser's storage) ---------- */
+const WK='costAudit.weeks.v1';
+function loadWeeks(){try{return JSON.parse(localStorage.getItem(WK)||'[]')}catch(e){return []}}
+function saveWeeks(L){try{localStorage.setItem(WK,JSON.stringify(L))}catch(e){}}
+const CITY_ALIASES=[['Hyderabad',/hyd|hydra?bad/],['Bangalore',/bangalore|bengaluru|banglore|blr/],['Pune',/pune/],['Chennai',/chennai/],['Gurugram',/gurugram|gurgaon|ggn/],['Noida',/noida|delhi|ncr/],['Mumbai',/mumbai|bombay|sanjeev|thane/],['Kolkata',/kolkata|calcutta/],['Dubai',/dubai/],['Kochi',/kochi|cochin/]];
+function cityKey(n){const t=String(n||'').toLowerCase();for(const [c,re] of CITY_ALIASES)if(re.test(t))return c;return null}
+function recordWeek(a){
+  if(!a||a.example||!a.raw)return;
+  const d=a.raw.rep.dates;const ss=+a.accounts.reduce((x,y)=>x+y.ss,0).toFixed(2);
+  const w={key:a.region+'|'+(d?d.join('|'):a.file),region:a.region,city:cityKey(a.region)||cityKey(a.file)||a.region,from:d?d[0]:null,to:d?d[1]:null,report:+(+a.reportTotal).toFixed(2),ss,leads:a.reportLeads,file:a.file,saved:Date.now()};
+  const L=loadWeeks().filter(x=>x.key!==w.key);L.push(w);saveWeeks(L);renderWeeks();
+}
+function renderWeeks(){
+  const el=$('wkSaved');if(!el)return;const L=loadWeeks().sort((a,b)=>(b.from||'').localeCompare(a.from||'')||b.saved-a.saved);
+  if(!L.length){el.innerHTML='Each audit you run here is saved in this browser, and the Monthly cost audit adds the weeks up per city.';return}
+  el.innerHTML=`<b>Weeks saved for the monthly check (${L.length})</b>`+L.slice(0,30).map(w=>`<div style="display:flex;gap:10px;align-items:center;margin-top:4px"><span style="flex:1">${esc(w.city)} · ${w.from?fmtD(w.from)+' – '+fmtD(w.to):'no dates in report'} · report ${inr(w.report)} · screens ${inr(w.ss)}</span><button class="btn ghost" type="button" data-wdel="${esc(w.key)}" title="Remove this week" style="padding:2px 10px">✕</button></div>`).join('');
+  el.querySelectorAll('[data-wdel]').forEach(b=>b.onclick=()=>{saveWeeks(loadWeeks().filter(x=>x.key!==b.dataset.wdel));renderWeeks()});
+}
+
 /* ---------- render ---------- */
 function render(a){
-  current=a;
+  current=a;recordWeek(a);
   const ss=a.accounts.reduce((x,y)=>x+y.ss,0), diff=+(a.reportTotal-ss).toFixed(2);
   const tolPct=Math.max(0,num($('tol').value)??.25), within=Math.abs(diff)<=ss*tolPct/100;
   const badChecks=a.checks.filter(c=>c.s==='bad');
@@ -509,7 +534,8 @@ async function saveCsv(a){
   try{await downloads.save({filename:`cost-audit-${a.region.replace(/\W+/g,'-').toLowerCase()}.csv`,data:lines.join('\n')})}catch(e){}
 }
 render(EXAMPLE);
-window.CA={esc,inr,num,norm,prep,getOcr,refineTotal,parseShot:window.parseShot};
+window.CA={esc,inr,num,norm,prep,getOcr,refineTotal,parseShot:window.parseShot,cityKey,weeks:loadWeeks,saveWeeks};
+renderWeeks();addEventListener('storage',e=>{if(e.key===WK)renderWeeks()});
 }
 </script>
 <script src="month.js"></script>
