@@ -364,7 +364,8 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
       <button class="rail-item" data-view="v5"><span class="num">05</span><span><span class="lbl">Location Master</span><span class="desc">Region → Sales Head / Cost Centre</span></span></button>
       <button class="rail-item" data-view="v6"><span class="num">06</span><span><span class="lbl">Settings</span><span class="desc">Customize masters &amp; thresholds</span></span></button>
       <button class="rail-item" data-view="v7"><span class="num">07</span><span><span class="lbl">Lead Audit</span><span class="desc">Agency results vs CRM, daily</span></span></button>
-      <button class="rail-item" data-view="v8"><span class="num">08</span><span><span class="lbl">Cost Audit</span><span class="desc">Ad spend vs screenshots &amp; invoices</span></span></button>
+      <button class="rail-item" data-view="v8"><span class="num">08</span><span><span class="lbl">Weekly Cost Audit</span><span class="desc">Agency spend report vs screenshots</span></span></button>
+      <button class="rail-item" data-view="v9"><span class="num">09</span><span><span class="lbl">Monthly Cost Audit</span><span class="desc">Invoices vs screenshots, city totals</span></span></button>
     </nav>
     <div class="rail-foot">Runs entirely in this browser tab.<br>Nothing is uploaded to a server.</div>
   </aside>
@@ -835,8 +836,12 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
       <iframe class="audit-frame" data-src="lead-audit/" title="Agency Lead Audit"></iframe>
     </section>
     <section class="view" id="v8">
-      <div class="view-head"><div><h1>Cost Audit</h1><p>Weekly: agency spend reports vs Ads Manager screenshots. Monthly: Maven invoices vs screenshots. Runs in this browser; nothing is uploaded. <a href="cost-audit/" target="_blank" rel="noopener">Open in its own tab ↗</a></p></div></div>
-      <iframe class="audit-frame" data-src="cost-audit/" title="Cost Audit"></iframe>
+      <div class="view-head"><div><h1>Weekly Cost Audit</h1><p>The agency's weekly cost report (.xlsx / .csv) against Ads Manager screenshots, one region at a time. Runs in this browser; nothing is uploaded. <a href="cost-audit/#weekly" target="_blank" rel="noopener">Open in its own tab ↗</a></p></div></div>
+      <iframe class="audit-frame" data-src="cost-audit/?embed=1#weekly" title="Weekly Cost Audit"></iframe>
+    </section>
+    <section class="view" id="v9">
+      <div class="view-head"><div><h1>Monthly Cost Audit</h1><p>Monthly invoices (PDF) against Ads Manager screenshots. Drop the invoice PDFs and one zip of screenshots per city; you get totals by city and an Excel download. <a href="cost-audit/#monthly" target="_blank" rel="noopener">Open in its own tab ↗</a></p></div></div>
+      <iframe class="audit-frame" data-src="cost-audit/?embed=1#monthly" title="Monthly Cost Audit"></iframe>
     </section>
     <section class="view" id="v6">
       <div class="view-head">
@@ -7204,8 +7209,8 @@ document.addEventListener('DOMContentLoaded', function(){
 /* Audit pages load only when their menu is opened (they are large); after that they stay loaded. */
 document.addEventListener('DOMContentLoaded', function(){
   const load = id=>{ const f = document.querySelector('#'+id+' .audit-frame'); if(f && !f.src) f.src = f.dataset.src; };
-  document.querySelectorAll('.rail-item[data-view="v7"], .rail-item[data-view="v8"]').forEach(b=> b.addEventListener('click', ()=> load(b.dataset.view)));
-  ['v7','v8'].forEach(id=>{ const v = document.getElementById(id); if(v && v.classList.contains('active')) load(id); });
+  document.querySelectorAll('.rail-item[data-view="v7"], .rail-item[data-view="v8"], .rail-item[data-view="v9"]').forEach(b=> b.addEventListener('click', ()=> load(b.dataset.view)));
+  ['v7','v8','v9'].forEach(id=>{ const v = document.getElementById(id); if(v && v.classList.contains('active')) load(id); });
 });
 </script>
 </body>
