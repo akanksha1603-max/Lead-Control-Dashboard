@@ -4036,12 +4036,14 @@ const FOLLOWUP_NEG_RE = /\b(not|no|never|won'?t|wont|don'?t|dont|didn'?t|didnt|c
    requirement, budget, BHK…). Dumped leads are never flagged. */
 const VISIT_RE = /\b(site\s*)?visit\b|\bsv\b|\b(ayega|aayega|aaega|aayenge|aaenge|ayenge|aaunga|aayegi|ayegi)\b/i;
 const VISIT_PAST_NEG_RE = /\b(not|no|never|won'?t|wont|don'?t|dont|didn'?t|didnt|cancel(l?ed)?|denied|refused)\s+(\w+\s+){0,3}(visit|come)\b|\bvisit\s+(cancel|denied|done)\b|\bvisited\b|\balready\s+(visited|seen)\b/i;
-const RM_MISMATCH_RE = /budget|price\s+is\s+high|higher\s+price|expensive|costly|ready\s*to\s*move|\brtmi?\b|possess?ion|occupied|\bplots?\b|plotted|villa|independent\s+house|resale|low\s+(density|loading|rise)|not\s+in?(te|tre)?re?sted|\bdrop\b|not\s+consider|not\s+looking|already\s+(purchase|bought|booked)|not\s+sure|want\s+near|looking\s+(in|at)\s|\bfar\b|location|handover|under\s*\d+\s*k\b|per\s*sq|requirement\s+is|other\s+project|also\s+searching|pitched|suggested/i;
-const RM_HEDGE_RE = /\bmight\b|\bmay\s*be\b|\bif\b[^.]*\bplan|let\s+(you|me)\s+know|will\s+update|after\s+\d+\s+months?|this\s+year|next\s+year|for\s+understanding|on\s+(his|her|their)\s+own|when\s+(he|she|they)\s+plans?/i;
-const DEVS = ['prestige','brigade','godrej','sobha','omaxe','tata','mahindra','provident','puravankara','purva','hero','gaur','eldeco','ace','m3m','dlf','lodha','hiranandani','krisala','shriram','kolte','assetz','embassy','birla','adarsh','sattva','casagrand','mana','ramky','skytech','northwind','smart world','tvs','urbanrise','kalpataru','shapoorji','bhartiya','srijan','dtc','salarpuria','mantri','total environment','century','vaishnavi','rohan','pride','vtp','gera'];
+const RM_MISMATCH_RE = /\b1\s*-?\s*bhk\b|\bone\s+bhk\b|budget|price\s+is\s+high|higher\s+price|expensive|costly|ready\s*to\s*move|\brtmi?\b|possess?ion|occupied|\bplots?\b|plotted|villa|independent\s+house|resale|low\s+(density|loading|rise)|not\s+in?(te|tre)?re?sted|\bdrop\b|not\s+consider|not\s+looking|already\s+(purchase|bought|booked)|not\s+sure|want\s+near|looking\s+(in|at)\s|\bfar\b|location|handover|under\s*\d+\s*k\b|per\s*sq|requirement\s+is|other\s+project|also\s+searching|pitched|suggested/i;
+const RM_HEDGE_RE = /\bmight\b|\bmay\s*be\b|\bif\b[^.]*\bplan|let\s+(you|me|us)\s+know|\b(don'?t|dont|do\s+not|no\s+need\s+to)\s+(take\s+|do\s+)?follow\s*-?\s*up|will\s+update|after\s+\d+\s+months?|this\s+year|next\s+year|for\s+understanding|on\s+(his|her|their)\s+own|when\s+(he|she|they)\s+plans?/i;
+const DEVS = ['prestige','brigade','godrej','sobha','omaxe','tata','mahindra','provident','puravankara','purva','hero','gaur','eldeco','ace','m3m','dlf','lodha','hiranandani','krisala','shriram','kolte','assetz','embassy','birla','adarsh','sattva','casagrand','mana','ramky','skytech','northwind','smart world','tvs','urbanrise','kalpataru','shapoorji','bhartiya','srijan','dtc','salarpuria','mantri','total environment','century','vaishnavi','rohan','pride','vtp','gera','kalyani','purvankara'];
 const WD_DETAILS_SHARED_RE = /\bdetails?\s+(have\s+been\s+|has\s+been\s+|been\s+|were\s+|was\s+|are\s+|is\s+)?(shared|sent|send|share)\b|\b(shared|sent|send|share|sending|sharing)\s+(him\s+|her\s+|them\s+|the\s+|all\s+|project\s+|property\s+|of\s+|on\s+whatsapp\s+)*details?\b/i;
 const FOLLOWUP_RE = /\bfollow\s*-?\s*up\b/i;
 const NC_STRONG_RE = /\bdetails?\s+(shared|sent)|(shared|sent)\s+(the\s+)?details|looking\s+for|budget|\bbhk\b|sq\.?\s*ft|suggested|pitched|site\s+visit/i;
+const NC_NO_CALL_RE = /\brnr\b|\bnot\s*(answer(ed|ing)?|pick(ed|ing)?(\s*up)?|reachable|responding|connected|received)\b|\bno\s*(response|answer)\b|\b(call|phone)\s*(not\s*(connected|received|answered|picked)|disconnected)\b|\bdisconnected\b|\bswitch(ed)?\s*off\b|\bunreachable\b|\bbusy\b|\bringing\b|\bcnp\b/i;
+const NC_TALK_RE = /\b(told|tells?|said|says?|informed|spoke|spoken|talked|explained|discussed|asked|replied|confirmed|agreed)\b|looking\s+for|budget|\bbhk\b|requirement|visit|interested|not\s+looking|out\s+of\s+station|\bwill\s+(come|call|visit|meet|plan)/i;
 function wdOtherDev(remark, project){ const r=remark.toLowerCase(), p=String(project||'').toLowerCase(); return DEVS.find(d=> new RegExp('\\b'+d+'\\b').test(r) && p.indexOf(d)<0) || ''; }
 M2.judgeDisposition = function(l){
   const st = String(l.status).toLowerCase(), t = String(l.remark||'');
@@ -4062,6 +4064,9 @@ M2.judgeDisposition = function(l){
     return visit ? 'visit planned' : 'details shared + follow up';
   }
   if(/not\s*connected/.test(st)){
+    // v3 (21 Dec corrections): "RNR / not answered / not reachable … shared details on
+    // WhatsApp" is a call that never connected — details sent one-way are not a conversation.
+    if(NC_NO_CALL_RE.test(t) && !NC_TALK_RE.test(t)) return '';
     return NC_STRONG_RE.test(t) ? 'conversation recorded' : '';
   }
   return '';
