@@ -367,6 +367,7 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
       <button class="rail-item" data-view="v8"><span class="num">08</span><span><span class="lbl">Weekly Cost Audit</span><span class="desc">Agency spend report vs screenshots</span></span></button>
       <button class="rail-item" data-view="v9"><span class="num">09</span><span><span class="lbl">Monthly Cost Audit</span><span class="desc">Invoices vs screenshots, city totals</span></span></button>
       <button class="rail-item" data-view="v10"><span class="num">10</span><span><span class="lbl">MoM Mailer</span><span class="desc">Send each Sales Head their MoM</span></span></button>
+      <button class="rail-item" data-view="v11"><span class="num">11</span><span><span class="lbl">Agency Weekly Cost</span><span class="desc">All agencies: cost by project &amp; week vs invoice</span></span></button>
     </nav>
     <div class="rail-foot">Runs entirely in this browser tab.<br>Nothing is uploaded to a server.</div>
   </aside>
@@ -843,6 +844,10 @@ table.data td.wrap,table.data th.wrap{white-space:normal;}
     <section class="view" id="v9">
       <div class="view-head"><div><h1>Monthly Cost Audit</h1><p>Monthly invoices (PDF) against Ads Manager screenshots. Drop the invoice PDFs and one zip of screenshots per city; you get totals by city and an Excel download. <a href="cost-audit/#monthly" target="_blank" rel="noopener">Open in its own tab ↗</a></p></div></div>
       <iframe class="audit-frame" data-src="cost-audit/?embed=1#monthly" title="Monthly Cost Audit"></iframe>
+    </section>
+    <section class="view" id="v11">
+      <div class="view-head"><div><h1>Agency Weekly Cost</h1><p>Weekly cost files of every agency (Maven, GTF, DMXD, Aajneeti, Wolf Media, Graffino…) by project and week for an agency, city or Sales Head, checked file by file and reconciled to the invoice and Ads Manager. Uses the live Master loaded in "01 CRM Mapping Mismatch". <a href="cost-audit/maven.html" target="_blank" rel="noopener">Open in its own tab ↗</a></p></div></div>
+      <iframe class="audit-frame" data-src="cost-audit/maven.html" title="Agency Weekly Cost"></iframe>
     </section>
     <section class="view" id="v10">
       <div class="view-head"><div><h1>MoM Mailer</h1><p>Drop the Minutes of Meeting files, check who each one goes to, and send them all from your Gmail in one click, in the same format you send by hand.</p></div></div>
@@ -3371,7 +3376,7 @@ M1.buildReport = function(rows, crmContaminatedCount, territoryExcludedCount){
    For each project in the 4QT export, every lead should sit under that
    Cost Centre (4QT "Handler Branch", e.g. "Uday Pratap Singh-Noida").
    ============================================================ */
-const M1P = { master:null, crm:null };
+const M1P = { master:null, crm:null }; window.M1P = M1P; // read by Maven Weekly Cost (cost-audit/maven.html)
 const M1P_MASTER_FIELDS = [
   {key:'masterProject', label:'Project Name (BPL)', required:true},
   {key:'masterCostCentre', label:'Cost Centre (the person the project should be mapped to)', required:true},
@@ -7403,8 +7408,8 @@ document.addEventListener('DOMContentLoaded', function(){
 /* Audit pages load only when their menu is opened (they are large); after that they stay loaded. */
 document.addEventListener('DOMContentLoaded', function(){
   const load = id=>{ const f = document.querySelector('#'+id+' .audit-frame'); if(f && !f.src) f.src = f.dataset.src; };
-  document.querySelectorAll('.rail-item[data-view="v7"], .rail-item[data-view="v8"], .rail-item[data-view="v9"]').forEach(b=> b.addEventListener('click', ()=> load(b.dataset.view)));
-  ['v7','v8','v9'].forEach(id=>{ const v = document.getElementById(id); if(v && v.classList.contains('active')) load(id); });
+  document.querySelectorAll('.rail-item[data-view="v7"], .rail-item[data-view="v8"], .rail-item[data-view="v9"], .rail-item[data-view="v11"]').forEach(b=> b.addEventListener('click', ()=> load(b.dataset.view)));
+  ['v7','v8','v9','v11'].forEach(id=>{ const v = document.getElementById(id); if(v && v.classList.contains('active')) load(id); });
 });
 </script>
 </body>
