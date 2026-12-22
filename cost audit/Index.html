@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agency Weekly Cost</title>
+<script src="tess/xlsx.full.min.js"></script>
+<script src="tess/jszip.min.js"></script>
+<style>
+:root{--ink:#16202a;--mut:#5d6b78;--line:#dfe5ea;--bg:#f5f7f9;--card:#fff;--acc:#1d6b4f;--accl:#e8f3ee;--red:#b4332a;--redl:#fbeceb;--amb:#9a6400;--ambl:#fdf4e3}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:1250px;margin:0 auto;padding:18px 18px 60px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);font-weight:600}
+.field input,.field select{font:inherit;font-weight:400;color:var(--ink);padding:7px 9px;border:1px solid var(--line);border-radius:7px;min-width:170px;background:#fff}
+.drop{border:2px dashed #b9c6cf;border-radius:10px;padding:18px;text-align:center;color:var(--mut);cursor:pointer;background:#fbfcfd}
+.drop.on{border-color:var(--acc);background:var(--accl)}
+.btn{font:inherit;font-weight:600;padding:8px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--acc)}.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:12px;color:var(--mut)}
+.files{margin-top:10px;font-size:12px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mut)}
+.scroll{overflow:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;white-space:nowrap}
+th{background:#f0f3f5;font-weight:600;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td,tfoot th{font-weight:700;background:#f7f9fa;border-top:2px solid var(--line)}
+tr.flag td{background:var(--redl)}tr.warn td{background:var(--ambl)}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{font:inherit;font-size:12px;padding:5px 11px;border-radius:20px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.iss{margin:0;padding-left:18px}.iss li{margin:4px 0}
+.bad{color:var(--red);font-weight:600}.ok{color:var(--acc);font-weight:600}.amb{color:var(--amb);font-weight:600}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#eef1f3;color:var(--mut);margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Agency Weekly Cost</h1>
+  <p class="sub">Weekly cost files of every agency (Maven, GTF, DMXD, Aajneeti, Wolf Media, Graffino, XD…) → cost by project and week for an agency, city or Sales Head, checked file by file and reconciled to the invoice and Ads Manager. Everything runs in this browser.</p>
+
+  <div class="card">
+    <h2>1 · Weekly cost files</h2>
+    <div class="drop" id="drop">Drop the month's weekly cost files here — Maven .xlsx, GTF Google Ads .csv, other agencies' .xlsx — or a zip of the Basecamp COST › Month › week folders (with the Maven / agency subfolders). For Maven, "New maven all week cost" › Month › City is preferred. <b>Choose files</b></div>
+    <input type="file" id="pick" multiple accept=".xlsx,.xls,.csv,.zip" hidden>
+    <div class="files" id="flist"></div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Master sheet</h2>
+    <div class="row">
+      <div class="note" id="mstat" style="flex:1">Looking for the Master sheet in the dashboard…</div>
+      <button class="btn ghost" id="mreload" type="button">Use dashboard Master</button>
+      <label class="btn ghost" style="display:inline-block">Upload Master (.xlsx)<input type="file" id="mpick" accept=".xlsx,.xls,.csv" hidden></label>
+    </div>
+    <p class="note" style="margin:8px 0 0">Use the month's own Master ("&lt;Month&gt; 2026 Master Integrated", tab "Master Sheet"). Each file's agency comes from its folder or file name (Maven, GTF, AJN, GRAF, Wolf, DMXD…). Campaigns are matched to that agency's projects by campaign name, not by the file's project column; for agencies other than Maven the city comes from the matched project, because GTF campaigns can sit in another city's ad account.</p>
+  </div>
+
+  <div class="card">
+    <h2>3 · Scope and reconciliation</h2>
+    <div class="row">
+      <div class="field"><label for="fagency">Agency</label><select id="fagency"><option value="">All agencies</option></select></div>
+      <div class="field"><label for="fcity">City</label><select id="fcity"><option value="">All cities</option></select></div>
+      <div class="field"><label for="fhead">Sales Head (Cost Centre)</label><select id="fhead"><option value="">All Sales Heads</option></select></div>
+      <div class="field"><label for="fmonth">Month</label><input type="month" id="fmonth"></div>
+      <div class="field"><label for="finv">Invoice sub-total (₹, before GST)</label><input type="number" id="finv" step="0.01" placeholder="optional"></div>
+      <div class="field"><label for="fads">Ads Manager amount spent (₹)</label><input type="number" id="fads" step="0.01" placeholder="optional"></div>
+      <div class="field"><label for="fmon">Agency monthly sheet spend (₹)</label><input type="number" id="fmon" step="0.01" placeholder="optional"></div>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</div>
+<script src="maven.js"></script>
+</body>
+</html>
